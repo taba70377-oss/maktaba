@@ -1,0 +1,63 @@
+{
+  "name": "خزانة الكتب — الفهرس الشخصي",
+  "short_name": "خزانة الكتب",
+  "description": "فهرس شخصي أنيق لمكتبتك: عناوين، مجلدات، نسخ مسموعة، وبيان النواقص في مكان واحد.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#F6F3EC",
+  "theme_color": "#113829",
+  "categories": ["books", "productivity", "education"],
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "إضافة كتاب",
+      "short_name": "إضافة",
+      "description": "أضف عنوانًا جديدًا إلى فهرسك",
+      "url": "./?add=1",
+      "icons": [
+        {
+          "src": "assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "قائمة النواقص",
+      "short_name": "النواقص",
+      "description": "اعرض الكتب التي تحتاج إلى استكمال",
+      "url": "./?missing=1",
+      "icons": [
+        {
+          "src": "assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

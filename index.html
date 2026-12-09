@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>خزانة الكتب — الفهرس الشخصي</title>
+  <meta name="description" content="فهرس شخصي أنيق لمكتبتك: عناوين، مجلدات، نسخ مسموعة، وبيان النواقص في مكان واحد.">
+  <meta name="theme-color" content="#113829">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="خزانة الكتب">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // اضبط المظهر قبل أول رسم لمنع وميض الشاشة.
+    try {
+      var savedTheme = localStorage.getItem("khizanat.theme.v1");
+      if (savedTheme !== "dark" && savedTheme !== "light") {
+        savedTheme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.dataset.theme = savedTheme;
+    } catch (error) {
+      document.documentElement.dataset.theme = "light";
+    }
+  </script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
+  <noscript>
+    <p style="max-width:760px;margin:18px auto;padding:14px 18px;border:1px solid #E6B84C;border-radius:10px;background:#FDF5E1;color:#3C4A42;font-family:Tahoma,sans-serif;text-align:center">
+      يحتاج هذا التطبيق إلى تشغيل JavaScript لعرض المكتبة وحفظ بياناتك على جهازك. يُرجى تمكينه ثم إعادة تحميل الصفحة.
+    </p>
+  </noscript>
+
+  <svg class="icon-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.8A1.8 1.8 0 0 1 5.8 3H20v16.4H6.1A2.1 2.1 0 0 0 4 21.5V4.8Z"/><path d="M4 18.4A2.1 2.1 0 0 1 6.1 16.3H20"/><path d="M8 7h8M8 10.5h6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 4.2 4.2"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.4A8.2 8.2 0 0 1 9.6 4 8.2 8.2 0 1 0 20 14.4Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3.5h10V9"/><path d="M7 17H4.5A1.5 1.5 0 0 1 3 15.5V10a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5.5a1.5 1.5 0 0 1-1.5 1.5H17"/><rect x="7" y="14" width="10" height="6.5" rx="1"/><path d="M17 12h.01"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 7.5A8.5 8.5 0 0 0 5.2 5.2L3.5 7M4 16.5a8.5 8.5 0 0 0 14.8 2.3l1.7-1.8"/><path d="M3.5 3v4h4M20.5 21v-4h-4"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 4.8-9 4.8-9-4.8L12 3Z"/><path d="m3 12.2 9 4.8 9-4.8M3 16.7l9 4.8 9-4.8"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21.4 20H2.6L12 3.5Z"/><path d="M12 9v5M12 17.2v.2"/></symbol>
+    <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.8" y="13" width="4.4" height="7" rx="2"/><rect x="16.8" y="13" width="4.4" height="7" rx="2"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 20 4.2-1 10.6-10.6a2.1 2.1 0 0 0-3-3L5.2 16 4 20Z"/><path d="m14.5 6.5 3 3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6.5 7l.8 13h9.4l.8-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M9.5 9v11M15 9v11"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5"/><path d="M4 20h16"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5"/><path d="M4 20h16"/></symbol>
+    <symbol id="i-shelf" viewBox="0 0 24 24"><path d="M3 4h18M4 4v16M20 4v16M4 11h16M4 16h16"/><path d="M7 6.5h3M7 8.5h5M7 13.5h4M7 18.5h6"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 9 5 5 5-5"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 9h4a1 1 0 0 1 1 1v11M2.5 21h19"/><path d="M8 8h3M8 12h3M8 16h3"/></symbol>
+    <symbol id="i-gem" viewBox="0 0 24 24"><path d="m6 3 12 0 3.5 6L12 21 2.5 9 6 3Z"/><path d="M2.5 9h19M8.5 9 12 21M15.5 9 12 21M6 3l2.5 6M18 3l-2.5 6"/></symbol>
+    <symbol id="i-library" viewBox="0 0 24 24"><path d="M3 21h18M4 21V8l8-5 8 5v13"/><path d="M8 21v-7h8v7M8 10.5h8"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="m12 3 1.9 5.4L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.6L12 3Z"/><path d="m18.5 16.5.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z"/></symbol>
+  </svg>
+
+  <header class="site-header" id="siteHeader">
+    <div class="header-pattern" aria-hidden="true"></div>
+    <div class="header-inner">
+      <div class="brand" aria-label="خزانة الكتب - الفهرس الشخصي">
+        <span class="brand-seal" aria-hidden="true">
+          <svg viewBox="0 0 48 48" focusable="false"><path d="M10 11.5c0-1.1.9-2 2-2h24v27H14a4 4 0 0 0-4 4v-29Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 39a4 4 0 0 1 4-4h22" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 15.5h12M16 20h9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="m34.5 30.5.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" fill="currentColor"/></svg>
+        </span>
+        <span class="brand-copy">
+          <span class="brand-title">خزانة الكتب</span>
+          <span class="brand-sub">الفهرس الشخصي</span>
+        </span>
+      </div>
+
+      <nav class="header-actions" aria-label="أدوات المكتبة">
+        <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="تبديل المظهر الداكن" title="تبديل المظهر">
+          <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+          <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+        </button>
+        <button class="btn btn-ghost" id="dataBtn" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-sync"></use></svg>
+          <span class="btn-label">مزامنة وتصدير</span>
+        </button>
+        <button class="btn btn-ghost" id="printMissingBtn" type="button" title="طباعة قائمة النواقص فقط">
+          <svg class="icon" aria-hidden="true"><use href="#i-print"></use></svg>
+          <span class="btn-label">طباعة النواقص</span>
+        </button>
+        <button class="btn btn-ghost" id="missingNavBtn" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-list"></use></svg>
+          <span class="btn-label">قائمة النواقص</span>
+        </button>
+        <button class="btn btn-gold btn-add" id="addBookBtn" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+          <span class="btn-label">إضافة كتاب</span>
+        </button>
+      </nav>
+    </div>
+    <div class="header-gold-line" aria-hidden="true"></div>
+  </header>
+
+  <main id="main">
+    <section class="intro" aria-labelledby="introTitle">
+      <div class="intro-copy">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> فهرسك الورقي، في جيبك</p>
+        <h1 id="introTitle">مكتبتك بين يديك</h1>
+        <p class="intro-text">احفظ تفاصيل كتبك، تابع المجلدات الناقصة، واعرف ما يحتاج إلى استكمال قبل رحلتك القادمة إلى معرض الكتاب.</p>
+      </div>
+      <div class="search-wrap">
+        <label class="search-box" for="searchInput">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+          <input id="searchInput" type="search" placeholder="ابحث في العناوين، المؤلفين، الناشرين، الرفوف أو النواقص…" autocomplete="off" spellcheck="false">
+          <button class="search-clear" id="searchClear" type="button" aria-label="مسح البحث" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+          </button>
+        </label>
+        <p class="search-hint">بحث فوري في كل تفاصيل المكتبة</p>
+      </div>
+    </section>
+
+    <section class="stats" aria-label="ملخص المكتبة">
+      <button class="stat-card" type="button" data-stat="total" aria-pressed="false">
+        <span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="#i-library"></use></svg></span>
+        <span class="stat-copy"><span class="stat-value" id="statTitles">٠</span><span class="stat-label">إجمالي العناوين</span></span>
+        <span class="stat-note">كتاب في الفهرس</span>
+      </button>
+      <button class="stat-card" type="button" data-stat="volumes" aria-pressed="false">
+        <span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+        <span class="stat-copy"><span class="stat-value" id="statVolumes">٠</span><span class="stat-label">إجمالي المجلدات</span></span>
+        <span class="stat-note">مجلدًا في الخزانة</span>
+      </button>
+      <button class="stat-card" type="button" data-stat="complete" aria-pressed="false">
+        <span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span>
+        <span class="stat-copy"><span class="stat-value" id="statComplete">٠</span><span class="stat-label">كتب مكتملة</span></span>
+        <span class="stat-note">لا ينقصها شيء</span>
+      </button>
+      <button class="stat-card stat-missing" type="button" data-stat="missing" aria-pressed="false">
+        <span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg></span>
+        <span class="stat-copy"><span class="stat-value" id="statMissing">٠</span><span class="stat-label">نواقص للاستكمال</span></span>
+        <span class="stat-note">بحاجة إلى بحث</span>
+      </button>
+      <button class="stat-card" type="button" data-stat="audio" aria-pressed="false">
+        <span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="#i-headphones"></use></svg></span>
+        <span class="stat-copy"><span class="stat-value" id="statAudio">٠</span><span class="stat-label">نسخة مسموعة</span></span>
+        <span class="stat-note">متاحة للاستماع</span>
+      </button>
+    </section>
+
+    <section class="toolbar" aria-label="تصفية وعرض الكتب">
+      <div class="toolbar-inner">
+        <div class="toolbar-top">
+          <div class="filter-pills" role="group" aria-label="تصفية سريعة">
+            <button class="pill is-active" type="button" data-pill="all">الكل</button>
+            <button class="pill" type="button" data-pill="missing">الكتب الناقصة فقط</button>
+            <button class="pill" type="button" data-pill="complete">المكتملة</button>
+            <button class="pill" type="button" data-pill="audio">متوفر صوتيًا</button>
+          </div>
+          <div class="view-toggle" role="group" aria-label="طريقة العرض">
+            <button class="view-btn is-active" type="button" data-view="grid" aria-pressed="true" title="عرض البطاقات">
+              <svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg><span>بطاقات</span>
+            </button>
+            <button class="view-btn" type="button" data-view="table" aria-pressed="false" title="عرض الجدول">
+              <svg class="icon" aria-hidden="true"><use href="#i-table"></use></svg><span>جدول</span>
+            </button>
+          </div>
+        </div>
+        <div class="toolbar-filters">
+          <label class="select-field" for="categoryFilter">
+            <span class="select-label">التصنيف الرئيسي</span>
+            <span class="select-control">
+              <select id="categoryFilter">
+                <option value="all">كل التصنيفات</option>
+                <option value="القانون">القانون</option>
+                <option value="التاريخ">التاريخ</option>
+                <option value="الأدب">الأدب</option>
+                <option value="الفلسفة">الفلسفة</option>
+                <option value="الشريعة">الشريعة</option>
+                <option value="المعاجم">المعاجم</option>
+                <option value="أخرى">أخرى</option>
+              </select>
+              <svg class="icon select-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </span>
+          </label>
+          <label class="select-field" for="shelfFilter">
+            <span class="select-label">مكان الرف / الخزانة</span>
+            <span class="select-control">
+              <select id="shelfFilter"><option value="all">كل الرفوف</option></select>
+              <svg class="icon select-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </span>
+          </label>
+          <label class="select-field" for="completenessFilter">
+            <span class="select-label">الاكتمال</span>
+            <span class="select-control">
+              <select id="completenessFilter">
+                <option value="all">الكل</option>
+                <option value="complete">مكتمل</option>
+                <option value="missing">ناقص</option>
+              </select>
+              <svg class="icon select-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </span>
+          </label>
+          <label class="select-field" for="audioFilter">
+            <span class="select-label">النسخة المسموعة</span>
+            <span class="select-control">
+              <select id="audioFilter">
+                <option value="all">الكل</option>
+                <option value="yes">متوفرة</option>
+                <option value="no">غير متوفرة</option>
+              </select>
+              <svg class="icon select-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </span>
+          </label>
+          <button class="reset-filters" id="resetFiltersToolbarBtn" type="button">إعادة ضبط</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="missingBanner" class="missing-banner" aria-live="polite" hidden>
+      <div class="missing-banner-inner">
+        <div class="missing-banner-copy">
+          <span class="missing-banner-icon"><svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg></span>
+          <div>
+            <h2>قائمة النواقص</h2>
+            <p><span id="missingBannerCount">٠</span> كتابًا يحتاج إلى استكمال. خذ القائمة معك إلى معرض الكتاب.</p>
+          </div>
+        </div>
+        <button class="btn btn-gold" id="printMissingBannerBtn" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-print"></use></svg>
+          طباعة قائمة النواقص فقط
+        </button>
+      </div>
+    </section>
+
+    <section class="library" aria-labelledby="libraryTitle">
+      <div class="library-head">
+        <div>
+          <p class="section-kicker">رفوف المكتبة</p>
+          <h2 id="libraryTitle">كل الكتب</h2>
+        </div>
+        <p class="result-count" id="resultCount" aria-live="polite">٠ عنوان</p>
+      </div>
+
+      <div id="cardsView" class="cards-grid" aria-live="polite"></div>
+
+      <div id="tableView" class="table-shell" hidden>
+        <table class="books-table">
+          <caption class="sr-only">جدول كتب المكتبة</caption>
+          <thead>
+            <tr>
+              <th scope="col">الكتاب والمؤلف</th>
+              <th scope="col">التصنيف</th>
+              <th scope="col">الناشر والطبعة</th>
+              <th scope="col">الرف</th>
+              <th scope="col">المجلدات</th>
+              <th scope="col">الحالة</th>
+              <th scope="col">المسموع</th>
+              <th scope="col">بيان النواقص</th>
+              <th scope="col">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+
+      <div id="emptyState" class="empty-state" hidden>
+        <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-book"></use></svg></span>
+        <h2>لا توجد كتب تطابق هذا الاختيار</h2>
+        <p>جرّب كلمة بحث أخرى، أو أعد ضبط عوامل التصفية لعرض المكتبة كاملة.</p>
+        <button class="btn btn-outline" id="resetFiltersBtn" type="button">إظهار كل الكتب</button>
+      </div>
+    </section>
+
+    <section class="about-strip" aria-label="عن التطبيق">
+      <div class="about-item"><svg class="icon" aria-hidden="true"><use href="#i-shelf"></use></svg><span>رفوف مرتّبة وواضحة</span></div>
+      <div class="about-item"><svg class="icon" aria-hidden="true"><use href="#i-gem"></use></svg><span>بياناتك محفوظة على جهازك</span></div>
+      <div class="about-item"><svg class="icon" aria-hidden="true"><use href="#i-print"></use></svg><span>قائمة نواقص جاهزة للطباعة</span></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <svg class="icon" aria-hidden="true"><use href="#i-book"></use></svg>
+        <span>خزانة الكتب — الفهرس الشخصي</span>
+      </div>
+      <p>محفوظ على جهازك — لا حاجة إلى حساب أو إنترنت.</p>
+      <p class="footer-year" id="footerYear"></p>
+    </div>
+  </footer>
+
+  <!-- نافذة إضافة / تعديل كتاب -->
+  <div class="modal" id="bookModal" role="dialog" aria-modal="true" aria-labelledby="bookModalTitle" hidden>
+    <div class="modal-backdrop" data-close="bookModal"></div>
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <div>
+          <p class="section-kicker">بيانات الكتاب</p>
+          <h2 id="bookModalTitle">إضافة كتاب جديد</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close="bookModal" aria-label="إغلاق">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+      <form id="bookForm" class="book-form" novalidate>
+        <input type="hidden" id="bookId" name="id">
+        <div class="form-section">
+          <h3 class="form-section-title"><span>١</span> بيانات العنوان</h3>
+          <div class="form-grid">
+            <div class="field field-wide">
+              <label for="title">اسم الكتاب <span class="req">*</span></label>
+              <input id="title" name="title" type="text" placeholder="مثال: البداية والنهاية" required autocomplete="off">
+              <p class="field-error" data-error-for="title"></p>
+            </div>
+            <div class="field">
+              <label for="author">اسم المؤلف <span class="req">*</span></label>
+              <input id="author" name="author" type="text" placeholder="مثال: ابن كثير" required autocomplete="off">
+              <p class="field-error" data-error-for="author"></p>
+            </div>
+            <div class="field">
+              <label for="mainCategory">التصنيف الرئيسي</label>
+              <span class="select-control">
+                <select id="mainCategory" name="mainCategory">
+                  <option>القانون</option>
+                  <option>التاريخ</option>
+                  <option>الأدب</option>
+                  <option>الفلسفة</option>
+                  <option>الشريعة</option>
+                  <option>المعاجم</option>
+                  <option>أخرى</option>
+                </select>
+                <svg class="icon select-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
+              </span>
+            </div>
+            <div class="field">
+              <label for="subCategory">التصنيف الفرعي</label>
+              <input id="subCategory" name="subCategory" type="text" placeholder="مثال: أصول الفقه" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="publisher">دار النشر</label>
+              <input id="publisher" name="publisher" type="text" placeholder="مثال: دار المعارف" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="edition">سنة الطباعة / رقم الطبعة</label>
+              <input id="edition" name="edition" type="text" placeholder="مثال: ٢٠١٩ — الطبعة الثالثة" autocomplete="off">
+            </div>
+            <div class="field field-wide">
+              <label for="shelf">مكان الرف / الخزانة</label>
+              <input id="shelf" name="shelf" type="text" placeholder="مثال: خزانة الشريعة — رف ٢" list="shelfOptions" autocomplete="off">
+              <datalist id="shelfOptions"></datalist>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <h3 class="form-section-title"><span>٢</span> الحالة والمقتنيات</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label for="condition">حالة الكتاب</label>
+              <span class="select-control">
+                <select id="condition" name="condition">
+                  <option>ممتاز</option>
+                  <option>جيد جداً</option>
+                  <option>جيد</option>
+                  <option>مستعمل</option>
+                  <option>يحتاج صيانة/تجليد</option>
+                  <option>مصوّر/إلكتروني</option>
+                </select>
+                <svg class="icon select-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
+              </span>
+            </div>
+            <div class="field">
+              <label for="volumes">عدد المجلدات المكوّنة للكتاب</label>
+              <input id="volumes" name="volumes" type="number" min="1" max="999" step="1" value="1" inputmode="numeric">
+              <p class="field-error" data-error-for="volumes"></p>
+            </div>
+            <div class="field field-wide">
+              <label>هل له نسخة مسموعة؟</label>
+              <div class="segmented" role="radiogroup" aria-label="نسخة مسموعة">
+                <label class="seg-option"><input type="radio" name="audio" value="yes"><span>نعم، متوفرة</span></label>
+                <label class="seg-option"><input type="radio" name="audio" value="no" checked><span>لا توجد</span></label>
+              </div>
+            </div>
+            <div class="field field-wide" id="audioNotesField" hidden>
+              <label for="audioNotes">ملاحظات النسخة المسموعة <span class="optional">اختياري</span></label>
+              <input id="audioNotes" name="audioNotes" type="text" placeholder="مثال: متاحة على تطبيق audible، بصوت سعد الغامدي" autocomplete="off">
+            </div>
+            <div class="field field-wide">
+              <label>هل هو مكتمل أم ناقص؟</label>
+              <div class="segmented" role="radiogroup" aria-label="حالة الاكتمال">
+                <label class="seg-option seg-complete"><input type="radio" name="completeness" value="complete" checked><span>مكتمل</span></label>
+                <label class="seg-option seg-missing"><input type="radio" name="completeness" value="incomplete"><span>ناقص</span></label>
+              </div>
+            </div>
+            <div class="field field-wide missing-field" id="missingFields" hidden>
+              <label for="missingParts">بيان الأجزاء أو المجلدات الناقصة لاستكمالها <span class="req">*</span></label>
+              <textarea id="missingParts" name="missingParts" rows="3" placeholder="مثال: المجلد ٣ والمجلد ٥، ونسخة أخرى من الجزء الأول…"></textarea>
+              <p class="field-hint">اكتب الجزء أو المجلد الناقص بدقة ليظهر في قائمة النواقص والطباعة.</p>
+              <p class="field-error" data-error-for="missingParts"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-foot">
+          <button class="btn btn-gold" type="submit" id="saveBookBtn">حفظ الكتاب</button>
+          <button class="btn btn-quiet" type="button" data-close="bookModal">إلغاء</button>
+          <p class="form-foot-note"><svg class="icon" aria-hidden="true"><use href="#i-gem"></use></svg> يُحفظ تلقائيًا على هذا الجهاز</p>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- تأكيد الحذف -->
+  <div class="modal" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteTitle" hidden>
+    <div class="modal-backdrop" data-close="deleteModal"></div>
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <div>
+          <p class="section-kicker">تأكيد</p>
+          <h2 id="deleteTitle">حذف الكتاب</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close="deleteModal" aria-label="إغلاق">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+      <div class="delete-body">
+        <span class="danger-icon"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></span>
+        <p>هل تريد حذف <strong id="deleteBookName">هذا الكتاب</strong> من فهرسك؟</p>
+        <p class="muted">لا يمكن التراجع عن هذه الخطوة، لكن يمكنك أخذ نسخة احتياطية قبل الحذف من نافذة المزامنة والتصدير.</p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-danger" type="button" id="confirmDeleteBtn">نعم، احذف الكتاب</button>
+        <button class="btn btn-quiet" type="button" data-close="deleteModal">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- المزامنة والتصدير -->
+  <div class="modal" id="dataModal" role="dialog" aria-modal="true" aria-labelledby="dataTitle" hidden>
+    <div class="modal-backdrop" data-close="dataModal"></div>
+    <div class="modal-card modal-md">
+      <div class="modal-head">
+        <div>
+          <p class="section-kicker">نسخ احتياطي</p>
+          <h2 id="dataTitle">مزامنة وتصدير الفهرس</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close="dataModal" aria-label="إغلاق">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+      <div class="data-body">
+        <div class="data-block">
+          <div class="data-block-head">
+            <span class="data-icon"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg></span>
+            <div><h3>نسخة احتياطية كاملة (JSON)</h3><p>لنقل الفهرس بين اللابتوب والهاتف، أو للاحتفاظ بنسخة آمنة.</p></div>
+          </div>
+          <div class="data-actions">
+            <button class="btn btn-outline" type="button" id="exportJsonBtn"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> تصدير JSON</button>
+            <button class="btn btn-outline" type="button" id="importJsonBtn"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg> استيراد JSON</button>
+            <input type="file" id="importFile" accept=".json,application/json" hidden>
+          </div>
+          <div class="import-choice" id="importChoice" hidden>
+            <p>وجدنا <strong id="importCount">٠</strong> كتابًا في الملف. اختر طريقة الإضافة:</p>
+            <div class="data-actions">
+              <button class="btn btn-gold" type="button" id="mergeImportBtn">دمج مع الحالي</button>
+              <button class="btn btn-outline" type="button" id="replaceImportBtn">استبدال كل الكتب</button>
+              <button class="btn btn-quiet" type="button" id="cancelImportBtn">إلغاء</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="data-block">
+          <div class="data-block-head">
+            <span class="data-icon"><svg class="icon" aria-hidden="true"><use href="#i-table"></use></svg></span>
+            <div><h3>جدول للفهرس (CSV)</h3><p>ملف مناسب لبرامج الجداول مثل Excel وGoogle Sheets.</p></div>
+          </div>
+          <div class="data-actions">
+            <button class="btn btn-outline" type="button" id="exportCsvBtn"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> تصدير CSV</button>
+          </div>
+        </div>
+
+        <div class="data-block data-block-soft">
+          <div class="data-block-head">
+            <span class="data-icon"><svg class="icon" aria-hidden="true"><use href="#i-sync"></use></svg></span>
+            <div><h3>للمزامنة بين اللابتوب والهاتف</h3></div>
+          </div>
+          <ol class="sync-steps">
+            <li>صدّر ملف JSON من الجهاز الأول.</li>
+            <li>أرسل الملف إلى الجهاز الثاني عبر البريد أو واتساب.</li>
+            <li>افتح التطبيق هناك، ثم اختر «استيراد JSON».</li>
+          </ol>
+          <button class="btn btn-outline install-btn" type="button" id="installBtn" hidden><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> تثبيت التطبيق على هذا الجهاز</button>
+        </div>
+
+        <div class="data-block" id="sampleDataBlock" hidden>
+          <div class="data-block-head">
+            <span class="data-icon"><svg class="icon" aria-hidden="true"><use href="#i-book"></use></svg></span>
+            <div><h3>الكتب التجريبية</h3><p>أضفنا بعض العناوين النموذجية لتجربة التطبيق. يمكنك تعديلها أو حذفها متى شئت.</p></div>
+          </div>
+          <div class="data-actions">
+            <button class="btn btn-outline" type="button" id="clearSampleBtn"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg> حذف الكتب التجريبية</button>
+          </div>
+        </div>
+
+        <p class="data-foot"><svg class="icon" aria-hidden="true"><use href="#i-gem"></use></svg> كل شيء محفوظ داخل متصفحك. لا يتم إرسال أي بيانات إلى الإنترنت.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ورقة الطباعة: تظهر في الطباعة فقط -->
+  <section id="printReport" class="print-report" aria-hidden="true">
+    <div class="print-head">
+      <div class="print-brand">
+        <span class="print-seal" aria-hidden="true">
+          <svg viewBox="0 0 48 48" focusable="false"><path d="M10 11.5c0-1.1.9-2 2-2h24v27H14a4 4 0 0 0-4 4v-29Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 39a4 4 0 0 1 4-4h22" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 15.5h12M16 20h9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </span>
+        <div>
+          <p class="print-kicker">خزانة الكتب — الفهرس الشخصي</p>
+          <h1>قائمة النواقص لاستكمال المكتبة</h1>
+        </div>
+      </div>
+      <div class="print-meta">
+        <p>تاريخ الإعداد: <strong id="printDate">—</strong></p>
+        <p>عدد الكتب الناقصة: <strong id="printCount">٠</strong></p>
+      </div>
+    </div>
+    <div class="print-rule" aria-hidden="true"></div>
+    <table class="print-table">
+      <thead>
+        <tr>
+          <th class="col-num">م</th>
+          <th>اسم الكتاب</th>
+          <th>المؤلف</th>
+          <th>دار النشر / الطبعة</th>
+          <th class="col-vol">المجلدات</th>
+          <th class="col-missing">بيان الأجزاء أو المجلدات الناقصة</th>
+        </tr>
+      </thead>
+      <tbody id="printBody"></tbody>
+    </table>
+    <p class="print-empty" id="printEmpty" hidden>لا توجد كتب ناقصة في الفهرس حاليًا. مكتبتك مكتملة.</p>
+    <div class="print-foot">
+      <span>أُعدّت هذه القائمة من تطبيق خزانة الكتب — الفهرس الشخصي</span>
+      <span id="printFootDate"></span>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
