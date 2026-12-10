@@ -1666,7 +1666,135 @@ function importBooksFromCSVFile(file, existingBooks = []) {
     reader.readAsText(file, "UTF-8");
   });
 }
+/* ---------- استيراد CSV ---------- */
+  const CSV_HEADER_MAP = {
+    "اسم الكتاب": "title",
+    "العنوان": "title",
+    "اسم المؤلف": "author",
+    "المؤلف": "author",
+    "التصنيف الرئيسي": "mainCategory",
+    "التصنيف": "mainCategory",
+    "التصنيف الفرعي": "subCategory",
+    "دار النشر": "publisher",
+    "سنة الطباعة / رقم الطبعة": "edition",
+    "الطبعة": "edition",
+    "مكان الرف / الخزانة": "shelf",
+    "الرف": "shelf",
+    "حالة الكتاب": "condition",
+    "الحالة": "condition",
+    "عدد المجلدات": "volumes",
+    "المجلدات": "volumes",
+    "نسخة مسموعة": "hasAudio",
+    "ملاحظات النسخة المسموعة": "audioNotes",
+    "مكتمل؟": "complete",
+    "الاكتمال": "complete",
+    "بيان الأجزاء الناقصة": "missingParts",
+    "النواقص": "missingParts",
+  };
 
+  function parseCsvText(text) {
+    const cleanText = text.replace(/^\ufeff/, "");
+    const rows = [];
+    let row = [];
+    let cell = "";
+    let inQuotes = false;
+
+    for (let i = 0; i < cleanText.length; i++) {
+      const ch = cleanText[i];
+      const next = cleanText[i + 1];
+
+      if (inQuotes) {
+        if (ch === '"' && next === '"') {
+          cell += '"';
+          i++;
+        } else if (ch === '"') {
+          inQuotes = false;
+        } else {
+          cell += ch;
+        }
+      } else {
+        if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === ",") {
+          row.push(cell);
+          cell = "";
+        } else if (ch === "\r" && next === "\n") {
+          row.push(cell);
+          rows.push(row);
+          row = [];
+          cell = "";
+          i++;
+        } else if (ch === "\n" || ch === "\r") {
+          row.push(cell);
+          rows.push(row);
+          row = [];
+          cell = "";
+        } else {
+          cell += ch;
+        }
+      }
+    }
+    if (cell.length > 0 || row.length > 0) {
+      row.push(cell);
+      rows.push(row);
+    }
+    return rows.filter((r) => r.some((c) => clean(c) !== ""));
+  }
+
+  const importCsvBtn = $("importCsvBtn");
+  const importCsvFile = $("importCsvFile");
+
+  if (importCsvBtn && importCsvFile) {
+    importCsvBtn.addEventListener("click", () => importCsvFile.click());
+
+    importCsvFile.addEventListener("change", async () => {
+      const file = importCsvFile.files && importCsvFile.files[0];
+      importCsvFile.value = "";
+      if (!file) return;
+
+      try {
+        const text = await file.text();
+        const rows = parseCsvText(text);
+        if (rows.length < 2) {
+          toast("ملف CSV فارغ أو لا يحتوي على صفوف بيانات.");
+          return;
+        }
+
+        const headers = rows[0].map((h) => clean(h));
+        const keys = headers.map((h) => CSV_HEADER_MAP[h] || h);
+
+        const books = rows
+          .slice(1)
+          .map((cols) => {
+            const raw = {};
+            keys.forEach((key, idx) => {
+              if (key) raw[key] = cols[idx] ?? "";
+            });
+            return normalizeBook(raw);
+          })
+          .filter((book) => book.title || book.author);
+
+        if (books.length === 0) {
+          toast("لم يتم العثور على كتب صالحة في ملف CSV. تأكد من تطابق عناوين الأعمدة.");
+          return;
+        }
+
+        pendingImport = { books, view: null, theme: null };
+        elements.importCount.textContent = arNum(books.length);
+        elements.importChoice.hidden = false;
+        resetReplaceButton();
+        toast(
+          "تمت قراءة ملف CSV: " +
+            arabicCount(books.length, { one: "كتاب واحد", two: "كتابان", few: "كتب", many: "كتابًا" }) +
+            " جاهزة للاستيراد. اختر الدمج أو الاستبدال."
+        );
+      } catch (error) {
+        pendingImport = null;
+        elements.importChoice.hidden = true;
+        toast("حدث خطأ أثناء قراءة ملف CSV.");
+      }
+    });
+  }
   /* ---------- خدمة العمل دون اتصال (PWA) ---------- */
   if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")) {
     window.addEventListener("load", () => {
