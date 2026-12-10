@@ -1137,16 +1137,39 @@
     window.setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
-  $("exportJsonBtn").addEventListener("click", () => {
-    const payload = {
-      app: "خزانة الكتب — الفهرس الشخصي",
-      version: 1,
-      exportedAt: new Date().toISOString(),
+  function buildExportPayload() {
+    // Bundle all saved app data (all localStorage keys used by this app) in one versioned object.
+    const now = new Date().toISOString();
+    return {
+      schema: "khizanat-library-backup",
+      app: "خزانة الكتب - الفهرس الشخصي",
+      version: 2,
+      exportedAt: now,
       count: state.books.length,
+      data: {
+        [DATA_KEY]: {
+          app: "خزانة الكتب - الفهرس الشخصي",
+          version: 1,
+          savedAt: now,
+          view: state.view,
+          books: state.books,
+        },
+        [THEME_KEY]: currentTheme(),
+      },
+      // Backward-compatible top-level fields for older importers.
       books: state.books,
+      view: state.view,
     };
-    downloadFile("khizanat-books-" + todayFileStamp() + ".json", JSON.stringify(payload, null, 2), "application/json;charset=utf-8");
-    toast("تم تصدير نسخة كاملة من الفهرس");
+  }
+
+  $("exportJsonBtn").addEventListener("click", () => {
+    try {
+      const payload = buildExportPayload();
+      downloadFile("library-backup-" + todayFileStamp() + ".json", JSON.stringify(payload, null, 2), "application/json;charset=utf-8");
+      toast("تم تصدير النسخة الاحتياطية بنجاح (" + arNum(payload.count) + " كتاب). يمكنك حفظ الملف ومشاركته للمزامنة.");
+    } catch (error) {
+      toast("تعذر تصدير البيانات. حاول مرة أخرى.");
+    }
   });
 
   const CSV_HEADERS = [
@@ -1194,6 +1217,44 @@
     toast("تم تصدير جدول الفهرس (CSV)");
   });
 
+  function validateImportPayload(parsed) {
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) === false && !parsed) {
+      // handled below
+    }
+    if (!parsed || typeof parsed !== "object") return { ok: false, reason: "not-object" };
+
+    // Accept: bundled backup (v2+ with data), legacy app export {books}, or a raw books array.
+    let rawBooks = null;
+    let importedView = null;
+    let importedTheme = null;
+
+    if (Array.isArray(parsed)) {
+      rawBooks = parsed;
+    } else if (parsed.data && typeof parsed.data === "object" && parsed.data[DATA_KEY]) {
+      const bundle = parsed.data[DATA_KEY];
+      rawBooks = Array.isArray(bundle) ? bundle : (bundle && Array.isArray(bundle.books) ? bundle.books : null);
+      if (bundle && (bundle.view === "grid" || bundle.view === "table")) importedView = bundle.view;
+      if (parsed.data[THEME_KEY] === "dark" || parsed.data[THEME_KEY] === "light") importedTheme = parsed.data[THEME_KEY];
+    } else if (Array.isArray(parsed.books)) {
+      rawBooks = parsed.books;
+      if (parsed.view === "grid" || parsed.view === "table") importedView = parsed.view;
+    } else {
+      return { ok: false, reason: "no-books" };
+    }
+
+    if (!Array.isArray(rawBooks)) return { ok: false, reason: "no-books" };
+
+    // Structural validation: entries must be objects (not arrays/primitives).
+    const validEntries = rawBooks.filter((item) => item && typeof item === "object" && !Array.isArray(item));
+    if (rawBooks.length > 0 && validEntries.length === 0) return { ok: false, reason: "bad-entries" };
+
+    const books = validEntries.map(normalizeBook).filter((book) => book.title || book.author);
+    // If file declared books but none are valid, reject.
+    if (books.length === 0 && rawBooks.length > 0) return { ok: false, reason: "empty" };
+
+    return { ok: true, books, importedView, importedTheme, rawCount: rawBooks.length };
+  }
+
   $("importJsonBtn").addEventListener("click", () => elements.importFile.click());
 
   elements.importFile.addEventListener("change", async () => {
@@ -1203,32 +1264,60 @@
 
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text);
-      const rawBooks = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.books) ? parsed.books : null;
-      if (!rawBooks) throw new Error("missing books");
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch (parseError) {
+        pendingImport = null;
+        elements.importChoice.hidden = true;
+        toast("تعذر قراءة الملف. تأكد أنه ملف JSON صالح وغير تالف.");
+        return;
+      }
 
-      const books = rawBooks.map(normalizeBook).filter((book) => book.title || book.author);
-      if (!books.length) throw new Error("empty");
+      const result = validateImportPayload(parsed);
+      if (!result.ok) {
+        pendingImport = null;
+        elements.importChoice.hidden = true;
+        const msg = result.reason === "no-books"
+          ? "هذا الملف لا يحتوي على بيانات مكتبة يمكن استيرادها."
+          : result.reason === "bad-entries"
+          ? "بنية الملف غير متوافقة مع بيانات المكتبة."
+          : "لم يتم العثور على كتب صالحة داخل الملف.";
+        toast(msg);
+        return;
+      }
 
-      pendingImport = books;
-      elements.importCount.textContent = arNum(books.length);
+      pendingImport = { books: result.books, view: result.importedView, theme: result.importedTheme };
+      elements.importCount.textContent = arNum(result.books.length);
       elements.importChoice.hidden = false;
       resetReplaceButton();
-      toast("تمت قراءة الملف: " + arabicCount(books.length, { one: "كتاب واحد", two: "كتابان", few: "كتب", many: "كتابًا" }));
+      toast("تمت قراءة الملف: " + arabicCount(result.books.length, { one: "كتاب واحد", two: "كتابان", few: "كتب", many: "كتابًا" }) + " جاهزة للاستيراد. اختر الدمج أو الاستبدال.");
     } catch (error) {
       pendingImport = null;
       elements.importChoice.hidden = true;
-      toast("تعذّر قراءة الملف. تأكد أنه ملف JSON صادر من هذا التطبيق.");
+      toast("حدث خطأ أثناء قراءة الملف. حاول مرة أخرى.");
     }
   });
 
-  function mergeImport() {
+  function mergeImport() {  function applyImportedMeta() {
     if (!pendingImport) return;
+    if (pendingImport.view === "grid" || pendingImport.view === "table") {
+      state.view = pendingImport.view;
+    }
+    if (pendingImport.theme === "dark" || pendingImport.theme === "light") {
+      themeIsStored = true;
+      safeSet(THEME_KEY, pendingImport.theme);
+      applyTheme(pendingImport.theme);
+    }
+  }
+
+  function mergeImport() {
+    if (!pendingImport || !Array.isArray(pendingImport.books)) return;
     const merged = state.books.slice();
     let added = 0;
     let updated = 0;
 
-    pendingImport.forEach((incoming) => {
+    pendingImport.books.forEach((incoming) => {
       const index = merged.findIndex((book) => book.id === incoming.id);
       if (index >= 0) {
         merged[index] = Object.assign({}, incoming, { sample: false, id: merged[index].id });
@@ -1240,26 +1329,33 @@
     });
 
     state.books = merged;
-    persist(state);
+    applyImportedMeta();
+    const saved = persist(state);
     render({ shelves: true });
     closeModal(elements.dataModal);
-    toast("تمت المزامنة: " + arNum(added) + " جديد و" + arNum(updated) + " محدّث");
+    toast(saved
+      ? ("تم دمج البيانات بنجاح: " + arNum(added) + " مضاف و" + arNum(updated) + " محدَّث.")
+      : "تم الدمج لكن تعذر حفظ البيانات في هذا المتصفح.");
     pendingImport = null;
   }
 
   function replaceImport() {
-    if (!pendingImport) return;
-    state.books = pendingImport.map((book) => Object.assign({}, book, { sample: false }));
-    persist(state);
+    if (!pendingImport || !Array.isArray(pendingImport.books)) return;
+    // Confirmation is handled by the two-step armed button in the UI.
+    state.books = pendingImport.books.map((book) => Object.assign({}, book, { sample: false }));
+    applyImportedMeta();
+    const saved = persist(state);
     render({ shelves: true });
     closeModal(elements.dataModal);
-    toast("استُبدل الفهرس بـ " + arabicCount(state.books.length, { one: "كتاب واحد", two: "كتابان", few: "كتب", many: "كتابًا" }));
+    toast(saved
+      ? ("تم استيراد البيانات واستبدال المكتبة بنجاح (" + arabicCount(state.books.length, { one: "كتاب واحد", two: "كتابان", few: "كتب", many: "كتابًا" }) + ").")
+      : "تم الاستيراد لكن تعذر حفظ البيانات في هذا المتصفح.");
     pendingImport = null;
   }
 
   function resetReplaceButton() {
     replaceArmed = false;
-    elements.replaceImportBtn.textContent = "استبدال كل الكتب";
+    elements.replaceImportBtn.textContent = "استبدال المكتبة بالكامل";
     elements.replaceImportBtn.classList.add("btn-outline");
     elements.replaceImportBtn.classList.remove("btn-danger", "danger-text");
   }
@@ -1275,16 +1371,16 @@
     if (!pendingImport) return;
     if (!replaceArmed) {
       replaceArmed = true;
-      elements.replaceImportBtn.textContent = "تأكيد استبدال كل الكتب";
+      elements.replaceImportBtn.textContent = "تأكيد الاستبدال (سيتم حذف البيانات الحالية)";
       elements.replaceImportBtn.classList.remove("btn-outline");
       elements.replaceImportBtn.classList.add("btn-danger");
-      toast("اضغط زر التأكيد مرة أخرى لاستبدال الفهرس بالكامل");
+      toast("تنبيه: الاستبدال سيحذف بيانات المكتبة الحالية. اضغط التأكيد مرة أخرى للمتابعة، أو اختر الدمج.");
       return;
     }
     replaceImport();
   });
 
-  function resetClearSampleButton() {
+  function resetClearSampleButton() {  function resetClearSampleButton() {
     clearSampleArmed = false;
     elements.clearSampleBtn.textContent = "حذف الكتب التجريبية";
     elements.clearSampleBtn.classList.remove("danger-text");

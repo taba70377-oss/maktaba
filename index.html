@@ -442,14 +442,14 @@
     </div>
   </div>
 
-  <!-- المزامنة والتصدير -->
+  <!-- مزامنة وتصدير -->
   <div class="modal" id="dataModal" role="dialog" aria-modal="true" aria-labelledby="dataTitle" hidden>
     <div class="modal-backdrop" data-close="dataModal"></div>
     <div class="modal-card modal-md">
       <div class="modal-head">
         <div>
-          <p class="section-kicker">نسخ احتياطي</p>
-          <h2 id="dataTitle">مزامنة وتصدير الفهرس</h2>
+          <p class="section-kicker">نسخ احتياطي ومزامنة</p>
+          <h2 id="dataTitle">مزامنة بيانات المكتبة</h2>
         </div>
         <button class="icon-btn" type="button" data-close="dataModal" aria-label="إغلاق">
           <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
@@ -459,27 +459,29 @@
         <div class="data-block">
           <div class="data-block-head">
             <span class="data-icon"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg></span>
-            <div><h3>نسخة احتياطية كاملة (JSON)</h3><p>لنقل الفهرس بين اللابتوب والهاتف، أو للاحتفاظ بنسخة آمنة.</p></div>
+            <div><h3>نسخة احتياطية (JSON)</h3><p>صدّر كل بيانات المكتبة المحفوظة في ملف واحد، ثم استورده على جهاز آخر للمزامنة اليدوية (واتساب، بريد، أو أي طريقة لمشاركة الملفات).</p></div>
           </div>
-          <div class="data-actions">
-            <button class="btn btn-outline" type="button" id="exportJsonBtn"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> تصدير JSON</button>
-            <button class="btn btn-outline" type="button" id="importJsonBtn"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg> استيراد JSON</button>
+          <div class="data-actions data-actions-primary">
+            <button class="btn btn-gold" type="button" id="exportJsonBtn"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> تصدير البيانات (JSON)</button>
+            <button class="btn btn-outline" type="button" id="importJsonBtn"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg> استيراد بيانات (JSON)</button>
             <input type="file" id="importFile" accept=".json,application/json" hidden>
           </div>
+          <p class="data-note">يشمل ملف التصدير كل البيانات المحفوظة محليًا (بصيغة JSON مع رقم إصدار وتاريخ التصدير) حتى يسهل نقله ومشاركته.</p>
           <div class="import-choice" id="importChoice" hidden>
-            <p>وجدنا <strong id="importCount">٠</strong> كتابًا في الملف. اختر طريقة الإضافة:</p>
+            <p>تم العثور على <strong id="importCount">٠</strong> كتابًا في الملف. اختر طريقة الإضافة:</p>
             <div class="data-actions">
-              <button class="btn btn-gold" type="button" id="mergeImportBtn">دمج مع الحالي</button>
-              <button class="btn btn-outline" type="button" id="replaceImportBtn">استبدال كل الكتب</button>
+              <button class="btn btn-gold" type="button" id="mergeImportBtn">دمج مع البيانات الحالية</button>
+              <button class="btn btn-outline" type="button" id="replaceImportBtn">استبدال المكتبة بالكامل</button>
               <button class="btn btn-quiet" type="button" id="cancelImportBtn">إلغاء</button>
             </div>
+            <p class="data-note data-note-warn">خيار «الاستبدال» يحذف بيانات المكتبة الحالية ويضع مكانها بيانات الملف بعد التأكيد.</p>
           </div>
         </div>
 
         <div class="data-block">
           <div class="data-block-head">
             <span class="data-icon"><svg class="icon" aria-hidden="true"><use href="#i-table"></use></svg></span>
-            <div><h3>جدول للفهرس (CSV)</h3><p>ملف مناسب لبرامج الجداول مثل Excel وGoogle Sheets.</p></div>
+            <div><h3>جدول للبرامج (CSV)</h3><p>ملف مناسب لبرامج الجداول مثل Excel وGoogle Sheets.</p></div>
           </div>
           <div class="data-actions">
             <button class="btn btn-outline" type="button" id="exportCsvBtn"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> تصدير CSV</button>
@@ -489,12 +491,12 @@
         <div class="data-block data-block-soft">
           <div class="data-block-head">
             <span class="data-icon"><svg class="icon" aria-hidden="true"><use href="#i-sync"></use></svg></span>
-            <div><h3>للمزامنة بين اللابتوب والهاتف</h3></div>
+            <div><h3>للمزامنة بين اللابتوب والجوال</h3></div>
           </div>
           <ol class="sync-steps">
             <li>صدّر ملف JSON من الجهاز الأول.</li>
-            <li>أرسل الملف إلى الجهاز الثاني عبر البريد أو واتساب.</li>
-            <li>افتح التطبيق هناك، ثم اختر «استيراد JSON».</li>
+            <li>أرسل الملف إلى الجهاز الثاني عبر واتساب أو أي طريقة مشاركة.</li>
+            <li>افتح التطبيق هناك، ثم اختر «استيراد بيانات (JSON)» وحدد الملف.</li>
           </ol>
           <button class="btn btn-outline install-btn" type="button" id="installBtn" hidden><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> تثبيت التطبيق على هذا الجهاز</button>
         </div>
@@ -514,7 +516,7 @@
     </div>
   </div>
 
-  <!-- ورقة الطباعة: تظهر في الطباعة فقط -->
+<!-- ورقة الطباعة: تظهر في الطباعة فقط -->
   <section id="printReport" class="print-report" aria-hidden="true">
     <div class="print-head">
       <div class="print-brand">
