@@ -1551,6 +1551,121 @@
       toast("أضفنا كتبًا نموذجية لتجربة التطبيق — يمكنك تعديلها أو حذفها من نافذة المزامنة.");
     }, 1100);
   }
+                                     function parseCSVLine(line, delimiter = ",") {
+  const result = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    const nextChar = line[i + 1];
+
+    if (char === '"') {
+      if (inQuotes && nextChar === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (char === delimiter && !inQuotes) {
+      result.push(current.trim());
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+
+  result.push(current.trim());
+  return result;
+}
+
+function parseCSVText(csvText) {
+  const cleanText = csvText.replace(/^\uFEFF/, "").trim();
+  if (!cleanText) return [];
+
+  const lines = cleanText.split(/\r?\n/).filter((l) => l.trim() !== "");
+  if (lines.length < 2) return [];
+
+  const firstLine = lines[0];
+  const delimiter =
+    (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length
+      ? ";"
+      : ",";
+
+  const headers = parseCSVLine(firstLine, delimiter).map((h) => h.toLowerCase());
+  const rows = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const values = parseCSVLine(lines[i], delimiter);
+    const record = {};
+
+    headers.forEach((header, idx) => {
+      record[header] = values[idx] ?? "";
+    });
+
+    rows.push(record);
+  }
+
+  return rows;
+}
+
+function mapRowToBook(row) {
+  const title =
+    row["العنوان"] || row["اسم الكتاب"] || row["title"] || row["book"] || "";
+  const author =
+    row["المؤلف"] || row["الكاتب"] || row["author"] || "";
+  const category =
+    row["التصنيف"] || row["القسم"] || row["category"] || "عام";
+  const status =
+    row["الحالة"] || row["status"] || "";
+  const notes =
+    row["ملاحظات"] || row["notes"] || "";
+
+  if (!title.trim()) return null;
+
+  return {
+    id: Date.now() + Math.floor(Math.random() * 100000),
+    title: title.trim(),
+    author: author.trim(),
+    category: category.trim(),
+    status: status.trim(),
+    notes: notes.trim()
+  };
+}
+
+function importBooksFromCSVFile(file, existingBooks = []) {
+  return new Promise((resolve, reject) => {
+    if (!file) {
+      reject(new Error("لم يتم اختيار ملف CSV."));
+      return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = (event) => {
+      try {
+        const text = String(event.target?.result || "");
+        const parsedRows = parseCSVText(text);
+        const importedBooks = parsedRows
+          .map(mapRowToBook)
+          .filter(Boolean);
+
+        if (importedBooks.length === 0) {
+          reject(new Error("الملف لا يحتوي على كتب صالحة أو أسماء الأعمدة غير مطابقة."));
+          return;
+        }
+
+        const mergedBooks = [...existingBooks, ...importedBooks];
+        resolve({ importedBooks, mergedBooks });
+      } catch (err) {
+        reject(err);
+      }
+    };
+
+    reader.onerror = () => reject(new Error("تعذر قراءة الملف."));
+    reader.readAsText(file, "UTF-8");
+  });
+}
 
   /* ---------- خدمة العمل دون اتصال (PWA) ---------- */
   if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")) {
