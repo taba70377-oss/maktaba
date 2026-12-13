@@ -314,6 +314,14 @@
         <div class="form-section">
           <h3 class="form-section-title"><span>١</span> بيانات العنوان</h3>
           <div class="form-grid">
+            <div class="field field-wide" id="bookCoverField">
+              <label for="bookCoverInput">صورة غلاف الكتاب (اختياري)</label>
+              <input type="file" id="bookCoverInput" name="cover" accept="image/*">
+              <div id="bookCoverPreviewContainer" class="cover-preview" hidden style="margin-top:10px">
+                <img id="bookCoverPreview" alt="معاينة غلاف الكتاب" hidden style="width:72px;height:104px;max-width:100%;object-fit:cover;border-radius:8px;border:1px solid rgba(212,175,55,.55);margin-bottom:8px">
+                <button class="btn btn-quiet" type="button" id="removeBookCoverBtn">حذف الصورة</button>
+              </div>
+            </div>
             <div class="field field-wide">
               <label for="title">اسم الكتاب <span class="req">*</span></label>
               <input id="title" name="title" type="text" placeholder="مثال: البداية والنهاية" required autocomplete="off">
