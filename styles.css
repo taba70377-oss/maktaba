@@ -1177,6 +1177,77 @@ html[data-theme="dark"] .section-kicker {
   margin-bottom: 9px;
 }
 
+.book-card-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin-top: 4px;
+}
+
+.book-card-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Cover: a fixed 80 × 115 frame keeps every card aligned on phone and laptop. */
+.book-cover {
+  width: 80px;
+  height: 115px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--emerald-tint);
+  box-shadow: 0 2px 7px rgba(15, 46, 33, 0.12);
+}
+
+.book-cover-img {
+  display: block;
+  width: 80px;
+  height: 115px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.book-cover-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 7px 9px;
+  border-right: 3px solid var(--gold);
+  background:
+    linear-gradient(158deg, rgba(212, 175, 55, 0.2), transparent 38%),
+    linear-gradient(160deg, var(--emerald-soft), var(--emerald));
+  color: var(--ivory, #fbf8f1);
+  text-align: center;
+}
+
+.book-cover-letter {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  color: #f3e3b4;
+}
+
+.book-cover-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: rgba(251, 248, 241, 0.92);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+html[data-theme="dark"] .book-cover {
+  border-color: rgba(212, 175, 55, 0.45);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
 .category-chip {
   display: inline-flex;
   align-items: center;

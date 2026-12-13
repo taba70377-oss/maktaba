@@ -129,6 +129,13 @@
       publisher: clean(source.publisher),
       edition: clean(source.edition || source.printEdition),
       shelf: clean(source.shelf || source.location || source.place),
+      // Covers are kept as a compact image data URL so JSON export and
+      // localStorage stay a single, self-contained record.
+      coverImage:
+        typeof (source.coverImage || source.cover) === "string" &&
+        (source.coverImage || source.cover).startsWith("data:image/")
+          ? source.coverImage || source.cover
+          : "",
       sample: source.sample === true,
       createdAt: source.createdAt || source.created_at || new Date().toISOString(),
       updatedAt: source.updatedAt || source.updated_at || new Date().toISOString(),
@@ -327,6 +334,10 @@
     bookModalTitle: $("bookModalTitle"),
     bookForm: $("bookForm"),
     bookId: $("bookId"),
+    coverInput: $("bookCoverInput"),
+    coverPreviewContainer: $("bookCoverPreviewContainer"),
+    coverPreview: $("bookCoverPreview"),
+    removeCoverBtn: $("removeBookCoverBtn"),
     title: $("title"),
     author: $("author"),
     mainCategory: $("mainCategory"),
@@ -591,6 +602,24 @@
     );
   }
 
+  function coverMarkup(book) {
+    const title = escapeHtml(book.title || "كتاب");
+    if (book.coverImage) {
+      return (
+        '<div class="book-cover">' +
+        '<img class="book-cover-img" src="' + escapeHtml(book.coverImage) + '" alt="غلاف ' + title + '" loading="lazy">' +
+        "</div>"
+      );
+    }
+    const initial = escapeHtml((book.title || "م").trim().charAt(0) || "م");
+    return (
+      '<div class="book-cover book-cover-placeholder" role="img" aria-label="غلاف ' + title + '">' +
+      '<span class="book-cover-letter">' + initial + "</span>" +
+      '<span class="book-cover-title">' + title + "</span>" +
+      "</div>"
+    );
+  }
+
   function bookCard(book) {
     const incomplete = !book.complete;
     const publisherLine = [book.publisher, book.edition].filter(Boolean).join(" — ");
@@ -615,12 +644,17 @@
             '<button class="icon-btn danger" type="button" data-action="delete" data-id="' + escapeHtml(book.id) + '" aria-label="حذف ' + escapeHtml(book.title) + '" title="حذف">' + icon("trash") + "</button>" +
           "</div>" +
         "</div>" +
-        '<h3 class="book-title">' + escapeHtml(book.title) + "</h3>" +
-        '<p class="book-author"><span>المؤلف:</span> ' + escapeHtml(book.author || "غير مدوّن") + "</p>" +
-        '<div class="book-details">' +
-          (publisherLine ? detailsRow("building", publisherLine) : "") +
-          (book.shelf ? detailsRow("shelf", book.shelf) : "") +
-          (book.subCategory ? detailsRow("book", book.subCategory, "التصنيف الفرعي:") : "") +
+        '<div class="book-card-body">' +
+          coverMarkup(book) +
+          '<div class="book-card-copy">' +
+            '<h3 class="book-title">' + escapeHtml(book.title) + "</h3>" +
+            '<p class="book-author"><span>المؤلف:</span> ' + escapeHtml(book.author || "غير مدوّن") + "</p>" +
+            '<div class="book-details">' +
+              (publisherLine ? detailsRow("building", publisherLine) : "") +
+              (book.shelf ? detailsRow("shelf", book.shelf) : "") +
+              (book.subCategory ? detailsRow("book", book.subCategory, "التصنيف الفرعي:") : "") +
+            "</div>" +
+          "</div>" +
         "</div>" +
         '<div class="book-tags">' + tags.join("") + "</div>" +
         (incomplete && book.missingParts
@@ -971,6 +1005,69 @@
     if (!exists) elements.mainCategory.add(new Option(value, value));
   }
 
+  let pendingCover = "";
+
+  function showCoverPreview(src) {
+    pendingCover = src || "";
+    const hasImage = !!pendingCover;
+    elements.coverPreviewContainer.hidden = !hasImage;
+    elements.coverPreview.hidden = !hasImage;
+    elements.removeCoverBtn.hidden = !hasImage;
+    if (hasImage) elements.coverPreview.src = pendingCover;
+    else elements.coverPreview.removeAttribute("src");
+  }
+
+  // Keep the stored cover near 400 px wide and under ~150 KB, matching the
+  // desktop app, so the browser library file stays quick to load and export.
+  function prepareCover(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("read"));
+      reader.onload = () => {
+        const image = new Image();
+        image.onerror = () => reject(new Error("image"));
+        image.onload = () => {
+          const scale = Math.min(1, 400 / image.width, 575 / image.height);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(image.width * scale));
+          canvas.height = Math.max(1, Math.round(image.height * scale));
+          const context = canvas.getContext("2d");
+          context.fillStyle = "#f6f1e6";
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/jpeg", 0.72));
+        };
+        image.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  if (elements.coverInput) {
+    elements.coverInput.addEventListener("change", () => {
+      const file = elements.coverInput.files && elements.coverInput.files[0];
+      if (!file) return;
+      if (!/^image\//.test(file.type)) {
+        toast("اختر ملف صورة بصيغة PNG أو JPG أو WebP.");
+        elements.coverInput.value = "";
+        return;
+      }
+      prepareCover(file)
+        .then(showCoverPreview)
+        .catch(() => {
+          toast("تعذّرت قراءة هذه الصورة، جرّب صورة أخرى.");
+          elements.coverInput.value = "";
+        });
+    });
+  }
+
+  if (elements.removeCoverBtn) {
+    elements.removeCoverBtn.addEventListener("click", () => {
+      elements.coverInput.value = "";
+      showCoverPreview("");
+    });
+  }
+
   function openBookModal(book) {
     const editing = !!book;
     elements.bookForm.reset();
@@ -996,6 +1093,7 @@
       const completeness = document.querySelector('input[name="completeness"][value="' + (book.complete ? "complete" : "incomplete") + '"]');
       if (completeness) completeness.checked = true;
       elements.missingParts.value = book.missingParts;
+      showCoverPreview(book.coverImage || "");
     } else {
       elements.mainCategory.value = "التاريخ";
       elements.condition.value = "جيد جداً";
@@ -1004,6 +1102,7 @@
       if (noAudio) noAudio.checked = true;
       const complete = document.querySelector('input[name="completeness"][value="complete"]');
       if (complete) complete.checked = true;
+      showCoverPreview("");
     }
 
     updateConditionalFields();
@@ -1065,6 +1164,7 @@
       publisher: elements.publisher.value,
       edition: elements.edition.value,
       shelf: elements.shelf.value,
+      coverImage: pendingCover,
       sample: existing ? false : false,
       createdAt: existing ? existing.createdAt : now,
       updatedAt: now,
@@ -1299,7 +1399,7 @@
     }
   });
 
-  function mergeImport() {  function applyImportedMeta() {
+  function applyImportedMeta() {
     if (!pendingImport) return;
     if (pendingImport.view === "grid" || pendingImport.view === "table") {
       state.view = pendingImport.view;
@@ -1380,7 +1480,7 @@
     replaceImport();
   });
 
-  function resetClearSampleButton() {  function resetClearSampleButton() {
+  function resetClearSampleButton() {
     clearSampleArmed = false;
     elements.clearSampleBtn.textContent = "حذف الكتب التجريبية";
     elements.clearSampleBtn.classList.remove("danger-text");
