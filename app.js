@@ -1017,7 +1017,7 @@
     else elements.coverPreview.removeAttribute("src");
   }
 
-  // Keep the stored cover near 400 px wide and under ~150 KB, matching the
+  // Keep the stored cover near 450 px wide and under ~150 KB, matching the
   // desktop app, so the browser library file stays quick to load and export.
   function prepareCover(file) {
     return new Promise((resolve, reject) => {
@@ -1027,7 +1027,7 @@
         const image = new Image();
         image.onerror = () => reject(new Error("image"));
         image.onload = () => {
-          const scale = Math.min(1, 400 / image.width, 575 / image.height);
+          const scale = Math.min(1, 450 / image.width, 650 / image.height);
           const canvas = document.createElement("canvas");
           canvas.width = Math.max(1, Math.round(image.width * scale));
           canvas.height = Math.max(1, Math.round(image.height * scale));
@@ -1035,7 +1035,7 @@
           context.fillStyle = "#f6f1e6";
           context.fillRect(0, 0, canvas.width, canvas.height);
           context.drawImage(image, 0, 0, canvas.width, canvas.height);
-          resolve(canvas.toDataURL("image/jpeg", 0.72));
+          resolve(canvas.toDataURL("image/jpeg", 0.75));
         };
         image.src = String(reader.result);
       };
@@ -1207,12 +1207,42 @@
   });
 
   document.addEventListener("click", (event) => {
+    const cover = event.target.closest(".book-cover-img");
+    if (cover) {
+      const lightbox = $("coverLightbox");
+      const lightboxImage = $("lightboxImage");
+      if (lightbox && lightboxImage) {
+        lightboxImage.src = cover.getAttribute("src") || "";
+        lightbox.style.display = "flex";
+      }
+      return;
+    }
+
     const button = event.target.closest("[data-action]");
     if (!button) return;
     const book = findBook(button.getAttribute("data-id"));
     if (!book) return;
     if (button.getAttribute("data-action") === "edit") openBookModal(book);
     if (button.getAttribute("data-action") === "delete") openDeleteModal(book);
+  });
+
+  function closeCoverLightbox() {
+    const lightbox = $("coverLightbox");
+    const lightboxImage = $("lightboxImage");
+    if (lightbox) lightbox.style.display = "none";
+    if (lightboxImage) lightboxImage.removeAttribute("src");
+  }
+
+  const lightbox = $("coverLightbox");
+  const closeLightbox = $("closeLightbox");
+  if (closeLightbox) closeLightbox.addEventListener("click", closeCoverLightbox);
+  if (lightbox) {
+    lightbox.addEventListener("click", (event) => {
+      if (event.target === lightbox) closeCoverLightbox();
+    });
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeCoverLightbox();
   });
 
   /* ---------- المزامنة والتصدير ---------- */
