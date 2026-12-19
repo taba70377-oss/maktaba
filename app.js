@@ -8,7 +8,85 @@
 
   const DATA_KEY = "khizanat.catalog.v1";
   const THEME_KEY = "khizanat.theme.v1";
-  const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+  const USERS_KEY = "app_users";
+  const SESSION_KEY = "app_session";
+  const AR_DIGITS = "??????????";
+
+  /* ---------- ????? ?????? (????/??????) ---------- */
+  // ?????? ????: ??? ???? ?? ??? ?????? ??? ?????? ????????? ??????/????????.
+  // ???????? ??????? ?????? ?? localStorage ??? ??? ???????? ??? ?? ???? ???
+  // ?????? ?? ?????? ???? ?????? ???????? ???????.
+  function bytesToHex(buffer) {
+    return Array.from(new Uint8Array(buffer)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function hashPassword(password) {
+    const text = String(password ?? "");
+    if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+      const digest = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+      return bytesToHex(digest);
+    }
+    // ???? ??????? ??????? ??????? ????: ????? ????? ??? ??????? (??????? ??????? ???).
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i += 1) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return "fallback-" + (h >>> 0).toString(16);
+  }
+
+  function loadUsers() {
+    try {
+      const raw = safeGet(USERS_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(parsed)) {
+        return parsed.filter((u) => u && typeof u.username === "string" && typeof u.passwordHash === "string");
+      }
+    } catch (error) {
+      /* ????? ?????? ???????? ????? */
+    }
+    return [];
+  }
+
+  function saveUsers(users) {
+    return safeSet(USERS_KEY, JSON.stringify(users));
+  }
+
+  async function ensureDefaultUsers() {
+    const users = loadUsers();
+    if (users.length > 0) return users;
+    const demo = [{ username: "admin", passwordHash: await hashPassword("1234"), role: "owner" }];
+    saveUsers(demo);
+    return demo;
+  }
+
+  function readSession() {
+    try {
+      const raw = safeGet(SESSION_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed.username === "string" && parsed.username.trim()) {
+        return { username: clean(parsed.username) };
+      }
+    } catch (error) {
+      /* ????? ???? ????? */
+    }
+    return null;
+  }
+
+  function writeSession(username) {
+    return safeSet(SESSION_KEY, JSON.stringify({ username: clean(username), signedInAt: new Date().toISOString() }));
+  }
+
+  function clearSession() {
+    try { localStorage.removeItem(SESSION_KEY); } catch (error) { /* ignore */ }
+  }
+
+  let activeUser = null;
+
+  function dataKey() {
+    // ?????? ????? ????? ??? ?????? ??? ??? ??? ??? ???? ????? ??????.
+    return activeUser ? DATA_KEY + "::" + encodeURIComponent(activeUser) : DATA_KEY;
+  }
 
   const $ = (id) => document.getElementById(id);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -270,17 +348,25 @@
       firstRun: false,
     };
 
-    const stored = safeGet(DATA_KEY);
+    let stored = safeGet(dataKey());
+    // ????? ???: ?? ????? ?????? ????? (??? ????? ??????) ??? ???? ?????? ???? ????????? ??????? ??.
+    let migrated = false;
+    if (!stored) {
+      const legacy = safeGet(DATA_KEY);
+      if (legacy) { stored = legacy; migrated = true; }
+    }
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
         const books = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.books) ? parsed.books : [];
         state.books = books.map(normalizeBook).filter((book) => book.title || book.author);
         if (parsed && parsed.view === "table") state.view = "table";
+        if (migrated) persist(state);
       } catch (error) {
         state.books = [];
       }
     } else {
+      // ?????? ??????? ???? ??? ???? ???????? ???.
       state.books = seedBooks();
       state.firstRun = true;
       persist(state);
@@ -291,7 +377,7 @@
 
   function persist(state) {
     return safeSet(
-      DATA_KEY,
+      dataKey(),
       JSON.stringify({
         app: "خزانة الكتب — الفهرس الشخصي",
         version: 1,
@@ -302,11 +388,24 @@
     );
   }
 
-  const state = loadState();
+  let state = {
+    books: [],
+    filters: { q: "", category: "all", shelf: "all", completeness: "all", audio: "all", multi: false },
+    view: "grid",
+    firstRun: false,
+  };
 
   /* ---------- عناصر الواجهة ---------- */
-  const elements = {
+    const elements = {
     html: document.documentElement,
+    body: document.body,
+    loginScreen: $("loginScreen"),
+    loginForm: $("loginForm"),
+    loginError: $("loginError"),
+    loginUsername: $("loginUsername"),
+    loginPassword: $("loginPassword"),
+    logoutBtn: $("logoutBtn"),
+    currentUserBadge: $("currentUserBadge"),
     themeBtn: $("themeBtn"),
     themeMeta: document.querySelector('meta[name="theme-color"]'),
     searchInput: $("searchInput"),
@@ -377,6 +476,140 @@
   };
 
   /* ---------- المظهر ---------- */
+
+  /* ---------- تسجيل الدخول والجلسة ---------- */
+  function setLoginError(message) {
+    if (elements.loginError) elements.loginError.textContent = message || "";
+  }
+
+  function showLoginScreen(message) {
+    if (elements.loginScreen) elements.loginScreen.hidden = false;
+    if (elements.body) elements.body.classList.add("login-open", "is-logged-out");
+    setLoginError(message || "");
+    if (elements.currentUserBadge) {
+      elements.currentUserBadge.textContent = "";
+      elements.currentUserBadge.hidden = true;
+    }
+    if (elements.logoutBtn) elements.logoutBtn.hidden = true;
+    window.setTimeout(() => { try { (elements.loginUsername || elements.loginPassword || {}).focus?.(); } catch (e) {} }, 0);
+  }
+
+  function hideLoginScreen() {
+    if (elements.loginScreen) elements.loginScreen.hidden = true;
+    if (elements.body) elements.body.classList.remove("login-open", "is-logged-out");
+    setLoginError("");
+  }
+
+  function renderAppForActiveUser() {
+    state = loadState();
+    const storedTheme = safeGet(THEME_KEY);
+    if (storedTheme === "dark" || storedTheme === "light") {
+      themeIsStored = true;
+      applyTheme(storedTheme);
+    } else {
+      applyTheme(elements.html.dataset.theme || "light");
+    }
+    if (elements.searchInput) elements.searchInput.value = "";
+    render({ shelves: true });
+    if (elements.currentUserBadge) {
+      elements.currentUserBadge.textContent = activeUser ? ("المستخدم: " + activeUser) : "";
+      elements.currentUserBadge.hidden = !activeUser;
+    }
+    if (elements.logoutBtn) elements.logoutBtn.hidden = !activeUser;
+    if (state.firstRun) {
+      window.setTimeout(() => {
+        toast("أضفنا كتبًا نموذجية لتجرّب التطبيق — يمكنك تعديلها أو حذفها من نافذة المزامنة.");
+      }, 700);
+    }
+  }
+
+  async function handleLoginSubmit(event) {
+    event.preventDefault();
+    setLoginError("");
+
+    const username = clean(elements.loginUsername ? elements.loginUsername.value : "");
+    const password = elements.loginPassword ? String(elements.loginPassword.value) : "";
+
+    if (!username && !password) {
+      setLoginError("من فضلك أدخل اسم المستخدم وكلمة المرور.");
+      if (elements.loginPassword) elements.loginPassword.value = "";
+      if (elements.loginUsername) elements.loginUsername.focus();
+      return;
+    }
+    if (!username) {
+      setLoginError("من فضلك أدخل اسم المستخدم.");
+      if (elements.loginPassword) elements.loginPassword.value = "";
+      if (elements.loginUsername) elements.loginUsername.focus();
+      return;
+    }
+    if (!password) {
+      setLoginError("من فضلك أدخل كلمة المرور.");
+      if (elements.loginPassword) elements.loginPassword.focus();
+      return;
+    }
+
+    const users = await ensureDefaultUsers();
+    const passwordHash = await hashPassword(password);
+    const match = users.find((u) => clean(u.username).toLowerCase() === username.toLowerCase() && u.passwordHash === passwordHash);
+
+    if (!match) {
+      setLoginError("اسم المستخدم أو كلمة المرور غير صحيحة.");
+      if (elements.loginPassword) {
+        elements.loginPassword.value = "";
+        elements.loginPassword.focus();
+      }
+      return;
+    }
+
+    activeUser = clean(match.username);
+    writeSession(activeUser);
+    if (elements.loginPassword) elements.loginPassword.value = "";
+    if (elements.loginUsername) elements.loginUsername.value = activeUser;
+    hideLoginScreen();
+    renderAppForActiveUser();
+    toast("مرحبًا " + activeUser + "، تم تسجيل الدخول.");
+  }
+
+  function handleLogout() {
+    clearSession();
+    activeUser = null;
+    pendingImport = null;
+    pendingDeleteId = null;
+    state = { books: [], filters: { q: "", category: "all", shelf: "all", completeness: "all", audio: "all", multi: false }, view: "grid", firstRun: false };
+    if (elements.loginPassword) elements.loginPassword.value = "";
+    setLoginError("");
+    showLoginScreen("");
+    if (elements.cardsView) elements.cardsView.innerHTML = "";
+    if (elements.tableBody) elements.tableBody.innerHTML = "";
+    if (elements.resultCount) elements.resultCount.textContent = "";
+  }
+
+  function bindAuthEvents() {
+    if (elements.loginForm) elements.loginForm.addEventListener("submit", handleLoginSubmit);
+    if (elements.logoutBtn) elements.logoutBtn.addEventListener("click", handleLogout);
+    if (elements.loginUsername) elements.loginUsername.addEventListener("input", () => { if (elements.loginError && elements.loginError.textContent) setLoginError(""); });
+    if (elements.loginPassword) elements.loginPassword.addEventListener("input", () => { if (elements.loginError && elements.loginError.textContent) setLoginError(""); });
+  }
+
+  async function initializeAuth() {
+    bindAuthEvents();
+    await ensureDefaultUsers();
+    const session = readSession();
+    if (session && session.username) {
+      const users = loadUsers();
+      const known = users.find((u) => clean(u.username).toLowerCase() === session.username.toLowerCase());
+      if (known) {
+        activeUser = clean(known.username);
+        if (elements.loginUsername) elements.loginUsername.value = activeUser;
+        hideLoginScreen();
+        renderAppForActiveUser();
+        return;
+      }
+      clearSession();
+    }
+    activeUser = null;
+    showLoginScreen("");
+  }
   let themeIsStored = !!safeGet(THEME_KEY);
   let toastTimer = 0;
 
@@ -1360,8 +1593,9 @@
 
     if (Array.isArray(parsed)) {
       rawBooks = parsed;
-    } else if (parsed.data && typeof parsed.data === "object" && parsed.data[DATA_KEY]) {
-      const bundle = parsed.data[DATA_KEY];
+    } else if (parsed.data && typeof parsed.data === "object") {
+      // ???? ??????? ?????? ???????? ?????? ??? ??????.
+      const bundle = parsed.data[DATA_KEY] || Object.values(parsed.data).find((v) => v && typeof v === "object" && Array.isArray(v.books));
       rawBooks = Array.isArray(bundle) ? bundle : (bundle && Array.isArray(bundle.books) ? bundle.books : null);
       if (bundle && (bundle.view === "grid" || bundle.view === "table")) importedView = bundle.view;
       if (parsed.data[THEME_KEY] === "dark" || parsed.data[THEME_KEY] === "light") importedTheme = parsed.data[THEME_KEY];
@@ -1669,24 +1903,74 @@
     }
   });
 
-  /* ---------- بدء التشغيل ---------- */
-  elements.footerYear.textContent = "© " + arNum(new Date().getFullYear());
-
-  // مزامنة عناصر التحكم مع الحالة المحفوظة.
-  elements.searchInput.value = "";
-  render({ shelves: true });
-
-  if (state.firstRun) {
-    window.setTimeout(() => {
-      toast("أضفنا كتبًا نموذجية لتجربة التطبيق — يمكنك تعديلها أو حذفها من نافذة المزامنة.");
-    }, 1100);
+  /* ---------- بدء التشغيل والتحقق من الجلسة ---------- */
+  function applyUrlShortcuts() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("add") === "1") {
+        window.setTimeout(() => { if (activeUser) openBookModal(); }, 250);
+      } else if (params.get("missing") === "1") {
+        if (activeUser) {
+          resetFilters();
+          state.filters.completeness = "missing";
+          render();
+        }
+      }
+      if (params.has("add") || params.has("missing")) {
+        window.history.replaceState({}, "", window.location.pathname + window.location.hash);
+      }
+    } catch (error) {
+      /* تجاهل معاملات العنوان غير الصالحة */
+    }
   }
 
-  /* ---------- خدمة العمل دون اتصال (PWA) ---------- */
+  function bindGlobalEvents() {
+    window.addEventListener("storage", (event) => {
+      if (!activeUser) return;
+      if (event.key !== dataKey() || !event.newValue) return;
+      try {
+        const parsed = JSON.parse(event.newValue);
+        state.books = (Array.isArray(parsed) ? parsed : parsed.books || []).map(normalizeBook).filter((book) => book.title || book.author);
+        if (parsed.view === "grid" || parsed.view === "table") state.view = parsed.view;
+        render({ shelves: true });
+        toast("تحدَّثت القائمة من نافذة أخرى.");
+      } catch (error) {
+        /* تجاهل التحديثات غير الصالحة */
+      }
+    });
+  }
+
+  function initApp() {
+    if (elements.footerYear) elements.footerYear.textContent = "© " + arNum(new Date().getFullYear());
+
+    // ابدأ مقفولًا افتراضيًا حتى يتم التحقق من الجلسة (منع ظهور البيانات قبل المصادقة).
+    if (elements.body) elements.body.classList.add("login-open", "is-logged-out");
+    if (elements.loginScreen) elements.loginScreen.hidden = false;
+    if (elements.logoutBtn) elements.logoutBtn.hidden = true;
+    if (elements.currentUserBadge) elements.currentUserBadge.hidden = true;
+
+    bindGlobalEvents();
+    updateInstallButton();
+
+    // تحقق فوري من حالة تسجيل الدخول عند تحميل الصفحة.
+    initializeAuth().then(() => {
+      if (activeUser) applyUrlShortcuts();
+    }).catch(() => {
+      activeUser = null;
+      showLoginScreen("حدث خطأ أثناء التحقق من الجلسة. حاول مرة أخرى.");
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initApp);
+  } else {
+    initApp();
+  }
+
   if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("./sw.js").catch(() => {
-        /* التطبيق يعمل حتى لو رفض المتصفح العامل الخادم */
+        /* يعمل التطبيق حتى بدون عامل الخدمة */
       });
     });
   }
