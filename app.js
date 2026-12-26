@@ -8,85 +8,41 @@
 
   const DATA_KEY = "khizanat.catalog.v1";
   const THEME_KEY = "khizanat.theme.v1";
-  const USERS_KEY = "app_users";
-  const SESSION_KEY = "app_session";
-  const AR_DIGITS = "??????????";
+  const MASTER_KEY = "library_master_hash_v1";
+  const UNLOCKED_KEY = "app_unlocked";
+  const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 
-  /* ---------- ????? ?????? (????/??????) ---------- */
-  // ?????? ????: ??? ???? ?? ??? ?????? ??? ?????? ????????? ??????/????????.
-  // ???????? ??????? ?????? ?? localStorage ??? ??? ???????? ??? ?? ???? ???
-  // ?????? ?? ?????? ???? ?????? ???????? ???????.
-  function bytesToHex(buffer) {
-    return Array.from(new Uint8Array(buffer)).map((b) => b.toString(16).padStart(2, "0")).join("");
-  }
-
+  /* ---------- كلمة المرور الرئيسية وحالة الفتح ---------- */
   async function hashPassword(password) {
-    const text = String(password ?? "");
-    if (window.crypto && window.crypto.subtle && window.TextEncoder) {
-      const digest = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-      return bytesToHex(digest);
+    const enc = new TextEncoder().encode(String(password));
+    if (globalThis.crypto && crypto.subtle && crypto.subtle.digest) {
+      const buf = await crypto.subtle.digest("SHA-256", enc);
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
     }
-    // ???? ??????? ??????? ??????? ????: ????? ????? ??? ??????? (??????? ??????? ???).
+    // Fallback (non-HTTPS / older browsers): simple deterministic hash, still never stores plain text.
     let h = 2166136261;
-    for (let i = 0; i < text.length; i += 1) {
-      h ^= text.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return "fallback-" + (h >>> 0).toString(16);
+    for (let i = 0; i < enc.length; i++) { h ^= enc[i]; h = Math.imul(h, 16777619); }
+    return "fnv1a:" + (h >>> 0).toString(16).padStart(8, "0") + ":" + enc.length;
   }
 
-  function loadUsers() {
+  function getMasterHash() {
+    try { return localStorage.getItem(MASTER_KEY) || ""; } catch (e) { return ""; }
+  }
+  function setMasterHash(hash) {
+    try { localStorage.setItem(MASTER_KEY, hash); } catch (e) {}
+  }
+  function isUnlocked() {
+    try { return sessionStorage.getItem(UNLOCKED_KEY) === "true"; } catch (e) { return false; }
+  }
+  function markUnlocked(on) {
     try {
-      const raw = safeGet(USERS_KEY);
-      const parsed = raw ? JSON.parse(raw) : null;
-      if (Array.isArray(parsed)) {
-        return parsed.filter((u) => u && typeof u.username === "string" && typeof u.passwordHash === "string");
-      }
-    } catch (error) {
-      /* ????? ?????? ???????? ????? */
-    }
-    return [];
+      if (on) sessionStorage.setItem(UNLOCKED_KEY, "true");
+      else sessionStorage.removeItem(UNLOCKED_KEY);
+    } catch (e) {}
   }
 
-  function saveUsers(users) {
-    return safeSet(USERS_KEY, JSON.stringify(users));
-  }
-
-  async function ensureDefaultUsers() {
-    const users = loadUsers();
-    if (users.length > 0) return users;
-    const demo = [{ username: "admin", passwordHash: await hashPassword("1234"), role: "owner" }];
-    saveUsers(demo);
-    return demo;
-  }
-
-  function readSession() {
-    try {
-      const raw = safeGet(SESSION_KEY);
-      const parsed = raw ? JSON.parse(raw) : null;
-      if (parsed && typeof parsed.username === "string" && parsed.username.trim()) {
-        return { username: clean(parsed.username) };
-      }
-    } catch (error) {
-      /* ????? ???? ????? */
-    }
-    return null;
-  }
-
-  function writeSession(username) {
-    return safeSet(SESSION_KEY, JSON.stringify({ username: clean(username), signedInAt: new Date().toISOString() }));
-  }
-
-  function clearSession() {
-    try { localStorage.removeItem(SESSION_KEY); } catch (error) { /* ignore */ }
-  }
-
-  let activeUser = null;
-
-  function dataKey() {
-    // ?????? ????? ????? ??? ?????? ??? ??? ??? ??? ???? ????? ??????.
-    return activeUser ? DATA_KEY + "::" + encodeURIComponent(activeUser) : DATA_KEY;
-  }
+  let isAppUnlocked = false;
+  let authGeneration = 0;
 
   const $ = (id) => document.getElementById(id);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -348,25 +304,17 @@
       firstRun: false,
     };
 
-    let stored = safeGet(dataKey());
-    // ????? ???: ?? ????? ?????? ????? (??? ????? ??????) ??? ???? ?????? ???? ????????? ??????? ??.
-    let migrated = false;
-    if (!stored) {
-      const legacy = safeGet(DATA_KEY);
-      if (legacy) { stored = legacy; migrated = true; }
-    }
+    let stored = safeGet(DATA_KEY);
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
         const books = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.books) ? parsed.books : [];
         state.books = books.map(normalizeBook).filter((book) => book.title || book.author);
         if (parsed && parsed.view === "table") state.view = "table";
-        if (migrated) persist(state);
       } catch (error) {
         state.books = [];
       }
     } else {
-      // ?????? ??????? ???? ??? ???? ???????? ???.
       state.books = seedBooks();
       state.firstRun = true;
       persist(state);
@@ -376,8 +324,9 @@
   }
 
   function persist(state) {
+    if (!isAppUnlocked) return false;
     return safeSet(
-      dataKey(),
+      DATA_KEY,
       JSON.stringify({
         app: "خزانة الكتب — الفهرس الشخصي",
         version: 1,
@@ -399,12 +348,19 @@
     const elements = {
     html: document.documentElement,
     body: document.body,
-    loginScreen: $("loginScreen"),
-    loginForm: $("loginForm"),
-    loginError: $("loginError"),
-    loginUsername: $("loginUsername"),
-    loginPassword: $("loginPassword"),
-    logoutBtn: $("logoutBtn"),
+    lockScreen: $("lockScreen"),
+    lockSub: $("lockSub"),
+    setupSection: $("setupSection"),
+    setupPassword: $("setupPassword"),
+    setupPasswordConfirm: $("setupPasswordConfirm"),
+    setupError: $("setupError"),
+    setupBtn: $("setupBtn"),
+    unlockSection: $("unlockSection"),
+    masterPassword: $("masterPassword"),
+    lockError: $("lockError"),
+    unlockBtn: $("unlockBtn"),
+    lockAppBtn: $("lockAppBtn"),
+    logoutBtn: $("lockAppBtn") || $("logoutBtn"),
     currentUserBadge: $("currentUserBadge"),
     themeBtn: $("themeBtn"),
     themeMeta: document.querySelector('meta[name="theme-color"]'),
@@ -475,32 +431,71 @@
     footerYear: $("footerYear"),
   };
 
+  function clearPasswordInputs() {
+    ["masterPassword", "setupPassword", "setupPasswordConfirm"].forEach((id) => {
+      const input = $(id);
+      if (input) input.value = "";
+    });
+    if (elements.lockScreen) {
+      $$('input[type="password"]', elements.lockScreen).forEach((input) => {
+        input.value = "";
+      });
+    }
+  }
+
+  // Hide the entire app immediately, before any load check or interaction.
+  function enforceLockedNow() {
+    isAppUnlocked = false;
+    if (elements.body) elements.body.classList.add("is-locked");
+    if (elements.lockScreen) elements.lockScreen.hidden = false;
+    clearPasswordInputs();
+  }
+  enforceLockedNow();
+
   /* ---------- المظهر ---------- */
 
   /* ---------- تسجيل الدخول والجلسة ---------- */
-  function setLoginError(message) {
-    if (elements.loginError) elements.loginError.textContent = message || "";
+  function setLockError(message) {
+    if (elements.lockError) elements.lockError.textContent = message || "";
+  }
+  function setSetupError(message) {
+    if (elements.setupError) elements.setupError.textContent = message || "";
   }
 
-  function showLoginScreen(message) {
-    if (elements.loginScreen) elements.loginScreen.hidden = false;
-    if (elements.body) elements.body.classList.add("login-open", "is-logged-out");
-    setLoginError(message || "");
-    if (elements.currentUserBadge) {
-      elements.currentUserBadge.textContent = "";
-      elements.currentUserBadge.hidden = true;
+  function isMasterUnlockActive() {
+    return isUnlocked() && !!getMasterHash();
+  }
+
+  function showLockScreen() {
+    authGeneration += 1;
+    enforceLockedNow();
+    const hasMaster = !!getMasterHash();
+    if (elements.setupSection) elements.setupSection.hidden = hasMaster;
+    if (elements.unlockSection) elements.unlockSection.hidden = !hasMaster;
+    if (elements.lockSub) {
+      elements.lockSub.textContent = hasMaster
+        ? "أدخل كلمة المرور الرئيسية لفتح فهرس كتبك."
+        : "أنشئ كلمة مرور رئيسية لحماية بيانات مكتبتك على هذا الجهاز.";
     }
-    if (elements.logoutBtn) elements.logoutBtn.hidden = true;
-    window.setTimeout(() => { try { (elements.loginUsername || elements.loginPassword || {}).focus?.(); } catch (e) {} }, 0);
+    if (elements.body) elements.body.classList.add("lock-open");
+    setLockError("");
+    setSetupError("");
+    const target = hasMaster ? elements.masterPassword : elements.setupPassword;
+    try { if (target) target.focus(); } catch (e) {}
+    window.setTimeout(() => {
+      try { if (target) target.focus(); } catch (e) {}
+    }, 0);
   }
 
-  function hideLoginScreen() {
-    if (elements.loginScreen) elements.loginScreen.hidden = true;
-    if (elements.body) elements.body.classList.remove("login-open", "is-logged-out");
-    setLoginError("");
+  function hideLockScreen() {
+    if (elements.lockScreen) elements.lockScreen.hidden = true;
+    if (elements.body) elements.body.classList.remove("lock-open", "is-locked");
+    setLockError("");
+    setSetupError("");
+    clearPasswordInputs();
   }
 
-  function renderAppForActiveUser() {
+  function mountApp() {
     state = loadState();
     const storedTheme = safeGet(THEME_KEY);
     if (storedTheme === "dark" || storedTheme === "light") {
@@ -510,106 +505,155 @@
       applyTheme(elements.html.dataset.theme || "light");
     }
     if (elements.searchInput) elements.searchInput.value = "";
-    render({ shelves: true });
-    if (elements.currentUserBadge) {
-      elements.currentUserBadge.textContent = activeUser ? ("المستخدم: " + activeUser) : "";
-      elements.currentUserBadge.hidden = !activeUser;
+    if (elements.lockAppBtn) {
+      elements.lockAppBtn.hidden = false;
+      const label = elements.lockAppBtn.querySelector(".btn-label");
+      if (label) label.textContent = "قفل التطبيق";
+      elements.lockAppBtn.setAttribute("aria-label", "قفل التطبيق");
+      elements.lockAppBtn.title = "قفل التطبيق وإخفاء البيانات";
     }
-    if (elements.logoutBtn) elements.logoutBtn.hidden = !activeUser;
+    render({ shelves: true });
     if (state.firstRun) {
       window.setTimeout(() => {
-        toast("أضفنا كتبًا نموذجية لتجرّب التطبيق — يمكنك تعديلها أو حذفها من نافذة المزامنة.");
+        if (isAppUnlocked) {
+          toast("مرحبًا بك في خزانة الكتب. أضف كتبك أو ابدأ بالبيانات التجريبية لاكتشاف التطبيق.");
+        }
       }, 700);
     }
   }
 
-  async function handleLoginSubmit(event) {
-    event.preventDefault();
-    setLoginError("");
-
-    const username = clean(elements.loginUsername ? elements.loginUsername.value : "");
-    const password = elements.loginPassword ? String(elements.loginPassword.value) : "";
-
-    if (!username && !password) {
-      setLoginError("من فضلك أدخل اسم المستخدم وكلمة المرور.");
-      if (elements.loginPassword) elements.loginPassword.value = "";
-      if (elements.loginUsername) elements.loginUsername.focus();
+  async function handleSetupMaster() {
+    setSetupError("");
+    const p1 = elements.setupPassword ? String(elements.setupPassword.value) : "";
+    const p2 = elements.setupPasswordConfirm ? String(elements.setupPasswordConfirm.value) : "";
+    // Clear every password field immediately after the attempt.
+    clearPasswordInputs();
+    if (!p1 || !p2) {
+      setSetupError("يرجى إدخال كلمة المرور وتأكيدها.");
+      if (elements.setupPassword) elements.setupPassword.focus();
       return;
     }
-    if (!username) {
-      setLoginError("من فضلك أدخل اسم المستخدم.");
-      if (elements.loginPassword) elements.loginPassword.value = "";
-      if (elements.loginUsername) elements.loginUsername.focus();
+    if (p1.length < 4) {
+      setSetupError("كلمة المرور قصيرة جدًا. استخدم ٤ أحرف على الأقل.");
+      if (elements.setupPassword) elements.setupPassword.focus();
       return;
     }
-    if (!password) {
-      setLoginError("من فضلك أدخل كلمة المرور.");
-      if (elements.loginPassword) elements.loginPassword.focus();
+    if (p1 !== p2) {
+      setSetupError("كلمتا المرور غير متطابقتين.");
+      if (elements.setupPassword) elements.setupPassword.focus();
       return;
     }
-
-    const users = await ensureDefaultUsers();
-    const passwordHash = await hashPassword(password);
-    const match = users.find((u) => clean(u.username).toLowerCase() === username.toLowerCase() && u.passwordHash === passwordHash);
-
-    if (!match) {
-      setLoginError("اسم المستخدم أو كلمة المرور غير صحيحة.");
-      if (elements.loginPassword) {
-        elements.loginPassword.value = "";
-        elements.loginPassword.focus();
-      }
-      return;
-    }
-
-    activeUser = clean(match.username);
-    writeSession(activeUser);
-    if (elements.loginPassword) elements.loginPassword.value = "";
-    if (elements.loginUsername) elements.loginUsername.value = activeUser;
-    hideLoginScreen();
-    renderAppForActiveUser();
-    toast("مرحبًا " + activeUser + "، تم تسجيل الدخول.");
+    const generation = authGeneration;
+    const hash = await hashPassword(p1);
+    if (generation !== authGeneration) return;
+    setMasterHash(hash);
+    markUnlocked(true);
+    isAppUnlocked = true;
+    hideLockScreen();
+    mountApp();
+    toast("تم إنشاء كلمة المرور الرئيسية وفتح الخزانة.");
   }
 
-  function handleLogout() {
-    clearSession();
-    activeUser = null;
+  async function handleUnlock() {
+    setLockError("");
+    const pw = elements.masterPassword ? String(elements.masterPassword.value) : "";
+    // Clear every password field immediately after the attempt.
+    clearPasswordInputs();
+    if (!pw) {
+      setLockError("يرجى إدخال كلمة المرور الرئيسية.");
+      if (elements.masterPassword) elements.masterPassword.focus();
+      return;
+    }
+    const stored = getMasterHash();
+    if (!stored) {
+      showLockScreen();
+      return;
+    }
+    const generation = authGeneration;
+    const hash = await hashPassword(pw);
+    if (generation !== authGeneration) return;
+    if (hash !== stored) {
+      setLockError("كلمة المرور غير صحيحة.");
+      if (elements.masterPassword) elements.masterPassword.focus();
+      return;
+    }
+    markUnlocked(true);
+    isAppUnlocked = true;
+    hideLockScreen();
+    mountApp();
+    toast("تم فتح التطبيق بنجاح.");
+  }
+
+  function handleLock() {
+    authGeneration += 1;
+    // Clear all password fields immediately on every locking attempt.
+    clearPasswordInputs();
+    markUnlocked(false);
+    isAppUnlocked = false;
     pendingImport = null;
     pendingDeleteId = null;
-    state = { books: [], filters: { q: "", category: "all", shelf: "all", completeness: "all", audio: "all", multi: false }, view: "grid", firstRun: false };
-    if (elements.loginPassword) elements.loginPassword.value = "";
-    setLoginError("");
-    showLoginScreen("");
+    replaceArmed = false;
+    clearSampleArmed = false;
+    [elements.bookModal, elements.deleteModal, elements.dataModal].forEach((modal) => {
+      if (modal) modal.hidden = true;
+    });
+    if (elements.body) elements.body.classList.remove("modal-open", "lock-open");
+    // Clear visible data in memory; the saved catalogue stays in localStorage.
     if (elements.cardsView) elements.cardsView.innerHTML = "";
     if (elements.tableBody) elements.tableBody.innerHTML = "";
+    if (elements.tableHead) elements.tableHead.innerHTML = "";
     if (elements.resultCount) elements.resultCount.textContent = "";
+    showLockScreen();
   }
 
   function bindAuthEvents() {
-    if (elements.loginForm) elements.loginForm.addEventListener("submit", handleLoginSubmit);
-    if (elements.logoutBtn) elements.logoutBtn.addEventListener("click", handleLogout);
-    if (elements.loginUsername) elements.loginUsername.addEventListener("input", () => { if (elements.loginError && elements.loginError.textContent) setLoginError(""); });
-    if (elements.loginPassword) elements.loginPassword.addEventListener("input", () => { if (elements.loginError && elements.loginError.textContent) setLoginError(""); });
+    if (elements.unlockBtn) elements.unlockBtn.addEventListener("click", handleUnlock);
+    if (elements.setupBtn) elements.setupBtn.addEventListener("click", handleSetupMaster);
+    const lockBtn = elements.lockAppBtn || elements.logoutBtn;
+    if (lockBtn) lockBtn.addEventListener("click", handleLock);
+
+    if (elements.masterPassword) {
+      elements.masterPassword.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); handleUnlock(); }
+      });
+      elements.masterPassword.addEventListener("input", () => setLockError(""));
+    }
+    if (elements.setupPassword) elements.setupPassword.addEventListener("input", () => setSetupError(""));
+    if (elements.setupPasswordConfirm) {
+      elements.setupPasswordConfirm.addEventListener("input", () => setSetupError(""));
+      elements.setupPasswordConfirm.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); handleSetupMaster(); }
+      });
+    }
   }
 
+  // Always check the master unlock status; if it is not active, hide the app and show #lockScreen.
   async function initializeAuth() {
     bindAuthEvents();
-    await ensureDefaultUsers();
-    const session = readSession();
-    if (session && session.username) {
-      const users = loadUsers();
-      const known = users.find((u) => clean(u.username).toLowerCase() === session.username.toLowerCase());
-      if (known) {
-        activeUser = clean(known.username);
-        if (elements.loginUsername) elements.loginUsername.value = activeUser;
-        hideLoginScreen();
-        renderAppForActiveUser();
-        return;
-      }
-      clearSession();
+    if (!isMasterUnlockActive()) {
+      markUnlocked(false);
+      showLockScreen();
+      return;
     }
-    activeUser = null;
-    showLoginScreen("");
+    isAppUnlocked = true;
+    hideLockScreen();
+    mountApp();
   }
+
+  // Block all interactions outside the lock gate while locked.
+  function guardWhileLocked(event) {
+    if (isAppUnlocked) return;
+    const target = event.target;
+    if (target && elements.lockScreen && elements.lockScreen.contains(target)) return;
+    if (event.type === "keydown" && event.key === "Tab") return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    event.stopPropagation();
+  }
+  ["click", "mousedown", "mouseup", "keydown", "keyup", "input", "change", "submit", "touchstart"].forEach((type) => {
+    document.addEventListener(type, guardWhileLocked, true);
+  });
+
   let themeIsStored = !!safeGet(THEME_KEY);
   let toastTimer = 0;
 
@@ -1080,6 +1124,7 @@
   }
 
   function render(options) {
+    if (!isAppUnlocked) return;
     const opts = options || {};
     if (opts.shelves) {
       syncCategoryOptions();
@@ -1302,6 +1347,7 @@
   }
 
   function openBookModal(book) {
+    if (!isAppUnlocked) return;
     const editing = !!book;
     elements.bookForm.reset();
     clearErrors();
@@ -1420,6 +1466,7 @@
 
   /* ---------- الحذف ---------- */
   function openDeleteModal(book) {
+    if (!isAppUnlocked) return;
     pendingDeleteId = book.id;
     elements.deleteBookName.textContent = "«" + book.title + "»";
     openModal(elements.deleteModal, "#confirmDeleteBtn");
@@ -1489,6 +1536,7 @@
   });
 
   function downloadFile(filename, content, mime) {
+    if (!isAppUnlocked) return;
     const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -1594,7 +1642,7 @@
     if (Array.isArray(parsed)) {
       rawBooks = parsed;
     } else if (parsed.data && typeof parsed.data === "object") {
-      // ???? ??????? ?????? ???????? ?????? ??? ??????.
+      // نسخة احتياطية قديمة: ملف تصدير يحتوي على كائن بيانات في الحقل data.
       const bundle = parsed.data[DATA_KEY] || Object.values(parsed.data).find((v) => v && typeof v === "object" && Array.isArray(v.books));
       rawBooks = Array.isArray(bundle) ? bundle : (bundle && Array.isArray(bundle.books) ? bundle.books : null);
       if (bundle && (bundle.view === "grid" || bundle.view === "table")) importedView = bundle.view;
@@ -1676,7 +1724,7 @@
   }
 
   function mergeImport() {
-    if (!pendingImport || !Array.isArray(pendingImport.books)) return;
+    if (!isAppUnlocked || !pendingImport || !Array.isArray(pendingImport.books)) return;
     const merged = state.books.slice();
     let added = 0;
     let updated = 0;
@@ -1704,7 +1752,7 @@
   }
 
   function replaceImport() {
-    if (!pendingImport || !Array.isArray(pendingImport.books)) return;
+    if (!isAppUnlocked || !pendingImport || !Array.isArray(pendingImport.books)) return;
     // Confirmation is handled by the two-step armed button in the UI.
     state.books = pendingImport.books.map((book) => Object.assign({}, book, { sample: false }));
     applyImportedMeta();
@@ -1798,6 +1846,7 @@
   }
 
   function printMissing() {
+    if (!isAppUnlocked) return;
     const missingCount = state.books.filter((book) => !book.complete).length;
     if (missingCount === 0) {
       toast("لا توجد كتب ناقصة الآن — مكتبتك مكتملة.");
@@ -1890,27 +1939,16 @@
   }
 
   /* ---------- المزامنة بين تبويبات المتصفح ---------- */
-  window.addEventListener("storage", (event) => {
-    if (event.key !== DATA_KEY || !event.newValue) return;
-    try {
-      const parsed = JSON.parse(event.newValue);
-      state.books = (Array.isArray(parsed) ? parsed : parsed.books || []).map(normalizeBook).filter((book) => book.title || book.author);
-      if (parsed.view === "grid" || parsed.view === "table") state.view = parsed.view;
-      render({ shelves: true });
-      toast("تحدّث الفهرس من نافذة أخرى");
-    } catch (error) {
-      /* تجاهل التغييرات غير الصالحة */
-    }
-  });
+  
 
   /* ---------- بدء التشغيل والتحقق من الجلسة ---------- */
   function applyUrlShortcuts() {
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get("add") === "1") {
-        window.setTimeout(() => { if (activeUser) openBookModal(); }, 250);
+        window.setTimeout(() => { if (isAppUnlocked) openBookModal(); }, 250);
       } else if (params.get("missing") === "1") {
-        if (activeUser) {
+        if (isAppUnlocked) {
           resetFilters();
           state.filters.completeness = "missing";
           render();
@@ -1926,8 +1964,8 @@
 
   function bindGlobalEvents() {
     window.addEventListener("storage", (event) => {
-      if (!activeUser) return;
-      if (event.key !== dataKey() || !event.newValue) return;
+      if (!isAppUnlocked) return;
+      if (event.key !== DATA_KEY || !event.newValue) return;
       try {
         const parsed = JSON.parse(event.newValue);
         state.books = (Array.isArray(parsed) ? parsed : parsed.books || []).map(normalizeBook).filter((book) => book.title || book.author);
@@ -1943,21 +1981,17 @@
   function initApp() {
     if (elements.footerYear) elements.footerYear.textContent = "© " + arNum(new Date().getFullYear());
 
-    // ابدأ مقفولًا افتراضيًا حتى يتم التحقق من الجلسة (منع ظهور البيانات قبل المصادقة).
-    if (elements.body) elements.body.classList.add("login-open", "is-logged-out");
-    if (elements.loginScreen) elements.loginScreen.hidden = false;
-    if (elements.logoutBtn) elements.logoutBtn.hidden = true;
-    if (elements.currentUserBadge) elements.currentUserBadge.hidden = true;
+    // On DOMContentLoaded, always hide the app and clear all password fields first.
+    enforceLockedNow();
 
     bindGlobalEvents();
     updateInstallButton();
 
-    // تحقق فوري من حالة تسجيل الدخول عند تحميل الصفحة.
+    // Always check whether the master unlock status is active; otherwise stay locked.
     initializeAuth().then(() => {
-      if (activeUser) applyUrlShortcuts();
+      if (isAppUnlocked) applyUrlShortcuts();
     }).catch(() => {
-      activeUser = null;
-      showLoginScreen("حدث خطأ أثناء التحقق من الجلسة. حاول مرة أخرى.");
+      showLockScreen();
     });
   }
 

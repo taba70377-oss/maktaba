@@ -30,34 +30,50 @@
   </script>
   <script src="app.js" defer></script>
 </head>
-<body>
-  <!-- شاشة تسجيل الدخول -->
-  <div class="login-screen" id="loginScreen" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
-    <div class="login-backdrop" aria-hidden="true"></div>
-    <div class="login-card">
-      <div class="login-brand-mark" aria-hidden="true">
+<body class="is-locked">
+  <!-- شاشة القفل الرئيسية: تُعرض قبل فتح التطبيق وبعد كل قفل -->
+  <div class="lock-screen" id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+    <div class="lock-backdrop" aria-hidden="true"></div>
+    <div class="lock-card">
+      <div class="lock-brand-mark" aria-hidden="true">
         <span class="brand-seal">
           <svg viewBox="0 0 48 48" focusable="false"><path d="M10 11.5c0-1.1.9-2 2-2h24v27H14a4 4 0 0 0-4 4v-29Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 39a4 4 0 0 1 4-4h22" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 15.5h12M16 20h9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="m34.5 30.5.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" fill="currentColor"/></svg>
         </span>
       </div>
-      <p class="login-eyebrow">خزانة الكتب</p>
-      <h2 class="login-title" id="loginTitle">تسجيل الدخول</h2>
-      <p class="login-sub">أدخل اسم المستخدم وكلمة المرور للمتابعة إلى مكتبتك الخاصة.</p>
-      <form class="login-form" id="loginForm" novalidate>
-        <label class="login-field" for="loginUsername">
-          <span class="login-label">اسم المستخدم</span>
-          <input class="login-input" id="loginUsername" name="username" type="text" autocomplete="username" required placeholder="مثال: أحمد" />
+      <p class="lock-eyebrow">خصوصية تامة · بياناتك على جهازك</p>
+      <h2 class="lock-title" id="lockTitle">خزانة الكتب مقفلة</h2>
+      <p class="lock-sub" id="lockSub">أدخل كلمة المرور الرئيسية لفتح فهرس كتبك.</p>
+
+      <!-- إنشاء كلمة مرور رئيسية عند أول استخدام -->
+      <section class="lock-section" id="setupSection" aria-label="إنشاء كلمة مرور رئيسية" hidden>
+        <p class="lock-section-note">لا تُحفظ كلمة المرور نفسها، بل بصمة مشفّرة واحدة فقط. احتفظ بها في مكان آمن، فلا يمكن استعادة البيانات دونها.</p>
+        <label class="lock-field" for="setupPassword">
+          <span class="lock-label">كلمة المرور الجديدة</span>
+          <input class="lock-input" id="setupPassword" name="setupPassword" type="password" autocomplete="new-password" placeholder="اكتب كلمة مرور لا تقل عن ٤ أحرف" />
         </label>
-        <label class="login-field" for="loginPassword">
-          <span class="login-label">كلمة المرور</span>
-          <input class="login-input" id="loginPassword" name="password" type="password" autocomplete="current-password" required placeholder="أدخل كلمة المرور" />
+        <label class="lock-field" for="setupPasswordConfirm">
+          <span class="lock-label">تأكيد كلمة المرور</span>
+          <input class="lock-input" id="setupPasswordConfirm" name="setupPasswordConfirm" type="password" autocomplete="new-password" placeholder="أعد كتابة كلمة المرور" />
         </label>
-        <p class="login-error" id="loginError" role="alert" aria-live="polite"></p>
-        <button class="btn btn-gold login-submit" type="submit">
-          <span class="btn-label">تسجيل الدخول</span>
+        <p class="lock-error" id="setupError" role="alert" aria-live="polite"></p>
+        <button class="btn btn-gold lock-submit" type="button" id="setupBtn">
+          <span class="btn-label">حفظ كلمة المرور وفتح الخزانة</span>
         </button>
-      </form>
-      <p class="login-note">يُحفظ تسجيل الدخول على هذا الجهاز فقط.</p>
+      </section>
+
+      <!-- فتح التطبيق بكلمة المرور -->
+      <section class="lock-section" id="unlockSection" aria-label="فتح التطبيق">
+        <label class="lock-field" for="masterPassword">
+          <span class="lock-label">كلمة المرور الرئيسية</span>
+          <input class="lock-input" id="masterPassword" name="masterPassword" type="password" autocomplete="current-password" placeholder="أدخل كلمة المرور للفتح" />
+        </label>
+        <p class="lock-error" id="lockError" role="alert" aria-live="polite"></p>
+        <button class="btn btn-gold lock-submit" type="button" id="unlockBtn">
+          <span class="btn-label">فتح التطبيق</span>
+        </button>
+      </section>
+
+      <p class="lock-note">تبقى بياناتك محفوظة محليًا ولا تُرسل إلى أي جهة.</p>
     </div>
   </div>
 
@@ -96,6 +112,7 @@
     <symbol id="i-gem" viewBox="0 0 24 24"><path d="m6 3 12 0 3.5 6L12 21 2.5 9 6 3Z"/><path d="M2.5 9h19M8.5 9 12 21M15.5 9 12 21M6 3l2.5 6M18 3l-2.5 6"/></symbol>
     <symbol id="i-library" viewBox="0 0 24 24"><path d="M3 21h18M4 21V8l8-5 8 5v13"/><path d="M8 21v-7h8v7M8 10.5h8"/></symbol>
     <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="m12 3 1.9 5.4L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.6L12 3Z"/><path d="m18.5 16.5.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/><path d="M12 14.5v2.5"/></symbol>
   </svg>
 
   <header class="site-header" id="siteHeader">
@@ -129,10 +146,10 @@
           <span class="btn-label">قائمة النواقص</span>
         </button>
         
-        <div class="user-area" id="userArea">
-          <span class="user-badge" id="currentUserBadge" aria-live="polite" title="المستخدم الحالي"></span>
-          <button class="btn btn-ghost btn-logout" id="logoutBtn" type="button" hidden>تسجيل الخروج</button>
-        </div>
+        <button class="btn btn-ghost btn-lock" id="lockAppBtn" type="button" title="قفل التطبيق وإخفاء البيانات" aria-label="قفل التطبيق">
+          <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+          <span class="btn-label">قفل التطبيق</span>
+        </button>
         <button class="btn btn-gold btn-add" id="addBookBtn" type="button">
           <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
           <span class="btn-label">إضافة كتاب</span>
@@ -602,7 +619,7 @@
   <div id="coverLightbox" class="cover-lightbox" style="display: none;"><button id="closeLightbox" class="close-lightbox" aria-label="إغلاق">&times;</button><img id="lightboxImage" class="lightbox-image" alt="معاينة غلاف الكتاب"></div>
 
   <script>
-    // ??? ????? ????? ?????? ?? app.js (???? ???? + ???? + ????? ???? ??????).
+    // تُدار حالة القفل وكلمة المرور بالكامل داخل app.js.
   </script>
 </body>
 </html>
