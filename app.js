@@ -480,10 +480,11 @@
   function updateHeaderUsername() {
     const badge = elements.headerUsernameDisplay;
     if (!badge) return;
-    const username = getMasterUsername();
+    const username = clean(getMasterUsername());
     if (isAppUnlocked && username) {
       badge.textContent = username;
       badge.hidden = false;
+      badge.style.display = "";
     } else {
       badge.textContent = "";
       badge.hidden = true;
@@ -613,6 +614,7 @@
     isAppUnlocked = true;
     hideLockScreen();
     mountApp();
+    updateHeaderUsername();
     toast("تم إنشاء حساب المالك وفتح الخزانة.");
   }
 
@@ -622,10 +624,14 @@
     const pw = elements.lockPassword ? String(elements.lockPassword.value) : "";
     // Clear every password field immediately after the attempt.
     clearPasswordInputs();
-    if (!user || !pw) {
-      setLockError("يرجى إدخال اسم المستخدم وكلمة المرور.");
-      if (!user && elements.lockUsername) elements.lockUsername.focus();
-      else if (elements.lockPassword) elements.lockPassword.focus();
+    if (!user) {
+      setLockError("يرجى إدخال اسم المستخدم.");
+      if (elements.lockUsername) elements.lockUsername.focus();
+      return;
+    }
+    if (!pw) {
+      setLockError("يرجى إدخال كلمة المرور.");
+      if (elements.lockPassword) elements.lockPassword.focus();
       return;
     }
     const stored = getMasterHash();
@@ -633,25 +639,32 @@
       showLockScreen();
       return;
     }
-    const storedUser = getMasterUsername();
+    const storedUser = clean(getMasterUsername());
     const generation = authGeneration;
     const hash = await hashPassword(pw);
     if (generation !== authGeneration) return;
-    if (storedUser && !sameUsername(storedUser, user)) {
-      setLockError("اسم المستخدم أو كلمة المرور غير صحيحة.");
+    if (!storedUser) {
+      // Older single-password installs: adopt the username used to unlock.
+      if (hash !== stored) {
+        setLockError("كلمة المرور غير صحيحة.");
+        if (elements.lockPassword) elements.lockPassword.focus();
+        return;
+      }
+      setMasterUsername(user);
+    } else if (!sameUsername(storedUser, user)) {
+      setLockError("اسم المستخدم غير صحيح.");
       if (elements.lockUsername) elements.lockUsername.focus();
       return;
-    }
-    if (hash !== stored) {
-      setLockError("اسم المستخدم أو كلمة المرور غير صحيحة.");
+    } else if (hash !== stored) {
+      setLockError("كلمة المرور غير صحيحة.");
       if (elements.lockPassword) elements.lockPassword.focus();
       return;
     }
-    // Older single-password installs: adopt the username used to unlock.
-    if (!storedUser) setMasterUsername(user);
     markUnlocked(true);
     isAppUnlocked = true;
     hideLockScreen();
+    mountApp();
+    updateHeaderUsername();
     mountApp();
     toast("تم فتح التطبيق بنجاح.");
   }
@@ -736,6 +749,7 @@
       isAppUnlocked = true;
       hideLockScreen();
       mountApp(); // renders app and updates #headerUsernameDisplay
+      updateHeaderUsername();
       return;
     }
 

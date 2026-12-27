@@ -436,6 +436,26 @@ svg {
   justify-content: flex-end;
 }
 
+.header-username {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  height: 36px;
+  border-radius: 999px;
+  background: rgba(201, 164, 74, 0.12);
+  border: 1px solid rgba(201, 164, 74, 0.38);
+  color: #F4ECD9;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.header-username[hidden] {
+  display: none !important;
+}
+
 /* ---------- الأزرار ---------- */
 .btn {
   display: inline-flex;
