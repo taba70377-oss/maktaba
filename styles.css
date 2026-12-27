@@ -3265,3 +3265,65 @@ body.is-locked .cover-lightbox {
   background: rgba(201, 164, 74, 0.1);
   color: #D6BC72;
 }
+
+/* -------------------------------------------------------------------------
+   Single-owner master lock: centered #lockScreen overlay and header badge
+   ------------------------------------------------------------------------- */
+#lockScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: transparent;
+}
+#lockScreen[hidden] { display: none !important; }
+#lockScreen .lock-field { display: block; margin: 0 0 16px; }
+#lockScreen #setupUsername,
+#lockScreen #setupPassword,
+#lockScreen #setupPasswordConfirm,
+#lockScreen #lockUsername,
+#lockScreen #lockPassword {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 14px;
+  box-sizing: border-box;
+}
+#setupSection[hidden], #unlockSection[hidden] { display: none !important; }
+
+#headerUsernameDisplay {
+  display: inline-flex;
+  align-items: center;
+  max-width: 180px;
+  padding: 7px 13px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #F4ECD9;
+  background: rgba(201, 164, 74, 0.16);
+  border: 1px solid rgba(201, 164, 74, 0.62);
+  border-radius: 999px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#headerUsernameDisplay::before {
+  content: "المالك · ";
+  font-weight: 600;
+  opacity: 0.8;
+}
+#headerUsernameDisplay[hidden] { display: none !important; }
+@media (max-width: 760px) {
+  #headerUsernameDisplay {
+    max-width: 140px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+}
+[data-theme="dark"] #headerUsernameDisplay {
+  color: #F3EBDD;
+  background: rgba(201, 164, 74, 0.14);
+  border-color: rgba(214, 188, 114, 0.55);
+}
