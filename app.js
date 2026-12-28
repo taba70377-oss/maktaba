@@ -383,6 +383,7 @@
     setupPasswordConfirm: $("setupPasswordConfirm"), // معرّف قديم للتوافق
     setupError: $("setupError"),
     saveSetupBtn: $("saveSetupBtn"),
+    cancelSetupBtn: $("cancelSetupBtn"),
     setupBtn: $("setupBtn"), // معرّف قديم للتوافق
     unlockSection: $("unlockSection"),
     unlockView: $("unlockView"),
@@ -534,6 +535,10 @@
     if (elements.setupView) elements.setupView.hidden = !showSetup;
     if (elements.unlockSection) elements.unlockSection.hidden = showSetup;
     if (elements.unlockView) elements.unlockView.hidden = showSetup;
+    if (elements.cancelSetupBtn) {
+      // Show cancel only when there are existing credentials to go back to.
+      elements.cancelSetupBtn.hidden = !(showSetup && hasMaster && hasUser);
+    }
     if (elements.lockEyebrow) {
       elements.lockEyebrow.textContent = showSetup
         ? "الإعداد الأولي · خصوصية تامة"
@@ -668,7 +673,21 @@
     if (elements.cardsView) elements.cardsView.innerHTML = "";
     if (elements.tableBody) elements.tableBody.innerHTML = "";
     if (elements.resultCount) elements.resultCount.textContent = "";
+    setLockError("");
+    setSetupError("");
     showSetupMode();
+  }
+
+  function handleCancelSetup() {
+    setSetupError("");
+    setLockError("");
+    clearCredentialInputs();
+    // Return to unlock screen only if credentials still exist.
+    if (getMasterHash() && clean(getMasterUsername())) {
+      showLockScreen({ setup: false });
+    } else {
+      showLockScreen({ setup: true });
+    }
   }
 
   async function handleUnlock() {
@@ -749,7 +768,10 @@
     if (elements.unlockBtn) elements.unlockBtn.addEventListener("click", handleUnlock);
     if (elements.saveSetupBtn) elements.saveSetupBtn.addEventListener("click", handleSetupMaster);
     if (elements.setupBtn) elements.setupBtn.addEventListener("click", handleSetupMaster);
-    if (elements.resetCredentialsBtn) elements.resetCredentialsBtn.addEventListener("click", handleResetCredentials);
+    const resetBtn = elements.resetCredentialsBtn || document.getElementById("resetCredentialsBtn");
+    if (resetBtn) resetBtn.addEventListener("click", handleResetCredentials);
+    const cancelSetupBtn = elements.cancelSetupBtn || document.getElementById("cancelSetupBtn");
+    if (cancelSetupBtn) cancelSetupBtn.addEventListener("click", handleCancelSetup);
     if (elements.changeCredentialsBtn) elements.changeCredentialsBtn.addEventListener("click", handleResetCredentials);
     const lockBtn = elements.lockAppBtn || elements.logoutBtn;
     if (lockBtn) lockBtn.addEventListener("click", handleLock);

@@ -3309,6 +3309,7 @@ body.is-logged-out .app-footer { filter: blur(2px); pointer-events: none; user-s
   margin: 14px 0 0;
   text-align: center;
 }
+/* Legacy class kept harmlessly; new button uses .lock-reset-btn */
 .lock-reset {
   display: inline-block;
   padding: 4px 8px;
@@ -3336,6 +3337,49 @@ body.is-logged-out .app-footer { filter: blur(2px); pointer-events: none; user-s
 [data-theme="dark"] .lock-reset:focus-visible {
   color: #F3EBDD;
   border-bottom-color: #F3EBDD;
+}
+
+/* Reset/setup trigger on lock card */
+.lock-reset-btn {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: transparent;
+  border: 1px solid #d4af37;
+  color: #2f5233;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.lock-reset-btn:hover,
+.lock-reset-btn:focus-visible {
+  background: rgba(212, 175, 55, 0.12);
+  color: #1f3a2a;
+  border-color: #c9a227;
+}
+.lock-reset-btn:focus-visible {
+  outline: 2px solid rgba(212, 175, 55, 0.55);
+  outline-offset: 2px;
+}
+.lock-reset-btn[hidden] { display: none !important; }
+.lock-cancel-btn {
+  margin-top: 10px;
+}
+[data-theme="dark"] .lock-reset-btn {
+  color: #e8dcc3;
+  border-color: rgba(212, 175, 55, 0.7);
+  background: transparent;
+}
+[data-theme="dark"] .lock-reset-btn:hover,
+[data-theme="dark"] .lock-reset-btn:focus-visible {
+  background: rgba(212, 175, 55, 0.14);
+  color: #fbf5e6;
 }
 
 #headerUsernameDisplay {
