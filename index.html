@@ -17,6 +17,7 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
   <script>
+    // اضبط المظهر قبل أول رسم لمنع وميض الشاشة.
     try {
       var savedTheme = localStorage.getItem("khizanat.theme.v1");
       if (savedTheme !== "dark" && savedTheme !== "light") {
@@ -59,14 +60,13 @@
             <span class="lock-label">تأكيد كلمة المرور الرئيسية</span>
             <input class="lock-input" id="setupConfirmPassword" name="setupConfirmPassword" type="password" autocomplete="new-password" placeholder="أعد كتابة كلمة المرور الرئيسية" />
           </label>
+          <!-- معرّفات النسخ السابقة محفوظة للتوافق دون كسر أي رابط أو نمط -->
           <input class="lock-input" id="setupPasswordConfirm" name="setupPasswordConfirm" type="password" autocomplete="off" hidden tabindex="-1" aria-hidden="true" />
           <p class="lock-error" id="setupError" role="alert" aria-live="polite"></p>
-          <div class="lock-actions">
-            <button class="btn btn-gold lock-submit" type="button" id="saveSetupBtn">
-              <span class="btn-label">حفظ وتعيين كلمة المرور</span>
-            </button>
-            <button class="lock-reset-btn lock-cancel-btn" type="button" id="cancelSetupBtn">العودة إلى تسجيل الدخول</button>
-          </div>
+          <button class="btn btn-gold lock-submit" type="button" id="saveSetupBtn">
+            <span class="btn-label">حفظ وتعيين كلمة المرور</span>
+          </button>
+          <button class="lock-reset-btn lock-cancel-btn" type="button" id="cancelSetupBtn">العودة إلى تسجيل الدخول</button>
           <button class="btn btn-gold lock-submit" type="button" id="setupBtn" hidden tabindex="-1" aria-hidden="true">
             <span class="btn-label">حفظ بيانات المالك وكلمة المرور</span>
           </button>
@@ -85,12 +85,10 @@
             <input class="lock-input" id="lockPassword" name="lockPassword" type="password" autocomplete="current-password" placeholder="أدخل كلمة المرور للفتح" />
           </label>
           <p class="lock-error" id="lockError" role="alert" aria-live="polite"></p>
-          <div class="lock-actions">
-            <button class="btn btn-gold lock-submit" type="button" id="unlockBtn">
-              <span class="btn-label">فتح الخزانة</span>
-            </button>
-            <button class="lock-reset-btn" type="button" id="resetCredentialsBtn">إعادة تعيين اسم المستخدم وكلمة المرور</button>
-          </div>
+          <button class="btn btn-gold lock-submit" type="button" id="unlockBtn">
+            <span class="btn-label">فتح الخزانة</span>
+          </button>
+          <button class="lock-reset-btn" type="button" id="resetCredentialsBtn">إعادة تعيين اسم المستخدم وكلمة المرور</button>
         </div>
       </section>
 
@@ -608,7 +606,7 @@
     </div>
   </div>
 
-  <!-- ورقة الطباعة: تظهر في الطباعة فقط -->
+<!-- ورقة الطباعة: تظهر في الطباعة فقط -->
   <section id="printReport" class="print-report" aria-hidden="true">
     <div class="print-head">
       <div class="print-brand">

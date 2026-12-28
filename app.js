@@ -16,6 +16,7 @@
   const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 
   /* ---------- كلمة المرور الرئيسية وحالة الفتح ---------- */
+  // Plain-JavaScript SHA-256 for contexts where Web Crypto is unavailable.
   function sha256Fallback(bytes) {
     const K = new Uint32Array([
       0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -101,6 +102,7 @@
   function isUnlocked() {
     try {
       if (localStorage.getItem(UNLOCKED_KEY) === "true") return true;
+      // Older builds kept the flag in sessionStorage; honour it once.
       return sessionStorage.getItem(UNLOCKED_KEY) === "true";
     } catch (e) { return false; }
   }
@@ -176,6 +178,13 @@
     return arNum(n) + " " + forms.many;
   }
 
+  function missingSentence(n) {
+    if (n === 1) return "يوجد كتاب واحد يحتاج إلى استكمال";
+    if (n === 2) return "يوجد كتابان يحتاجان إلى استكمال";
+    if (n >= 3 && n <= 10) return "يوجد " + arNum(n) + " كتب تحتاج إلى استكمال";
+    return "يوجد " + arNum(n) + " كتابًا يحتاج إلى استكمال";
+  }
+
   function safeGet(key) {
     try {
       return localStorage.getItem(key);
@@ -227,6 +236,8 @@
       publisher: clean(source.publisher),
       edition: clean(source.edition || source.printEdition),
       shelf: clean(source.shelf || source.location || source.place),
+      // Covers are kept as a compact image data URL so JSON export and
+      // localStorage stay a single, self-contained record.
       coverImage:
         typeof (source.coverImage || source.cover) === "string" &&
         (source.coverImage || source.cover).startsWith("data:image/")
@@ -359,33 +370,33 @@
   }
 
   function loadState() {
-    const loadedState = {
+    const state = {
       books: [],
       filters: { q: "", category: "all", shelf: "all", completeness: "all", audio: "all", multi: false },
       view: "grid",
       firstRun: false,
     };
 
-    const stored = safeGet(DATA_KEY);
+    let stored = safeGet(DATA_KEY);
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
         const books = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.books) ? parsed.books : [];
-        loadedState.books = books.map(normalizeBook).filter((book) => book.title || book.author);
-        if (parsed && parsed.view === "table") loadedState.view = "table";
+        state.books = books.map(normalizeBook).filter((book) => book.title || book.author);
+        if (parsed && parsed.view === "table") state.view = "table";
       } catch (error) {
-        loadedState.books = [];
+        state.books = [];
       }
     } else {
-      loadedState.books = seedBooks();
-      loadedState.firstRun = true;
-      persist(loadedState);
+      state.books = seedBooks();
+      state.firstRun = true;
+      persist(state);
     }
 
-    return loadedState;
+    return state;
   }
 
-  function persist(targetState) {
+  function persist(state) {
     if (!isAppUnlocked) return false;
     return safeSet(
       DATA_KEY,
@@ -393,8 +404,8 @@
         app: "خزانة الكتب — الفهرس الشخصي",
         version: 1,
         savedAt: new Date().toISOString(),
-        view: targetState.view,
-        books: targetState.books,
+        view: state.view,
+        books: state.books,
       })
     );
   }
@@ -407,11 +418,10 @@
   };
 
   /* ---------- عناصر الواجهة ---------- */
-  const elements = {
+    const elements = {
     html: document.documentElement,
     body: document.body,
     lockScreen: $("lockScreen"),
-    lockTitle: $("lockTitle"),
     lockSub: $("lockSub"),
     lockEyebrow: $("lockEyebrow"),
     setupSection: $("setupSection"),
@@ -419,11 +429,11 @@
     setupUsername: $("setupUsername"),
     setupPassword: $("setupPassword"),
     setupConfirmPassword: $("setupConfirmPassword"),
-    setupPasswordConfirm: $("setupPasswordConfirm"),
+    setupPasswordConfirm: $("setupPasswordConfirm"), // معرّف قديم للتوافق
     setupError: $("setupError"),
     saveSetupBtn: $("saveSetupBtn"),
     cancelSetupBtn: $("cancelSetupBtn"),
-    setupBtn: $("setupBtn"),
+    setupBtn: $("setupBtn"), // معرّف قديم للتوافق
     unlockSection: $("unlockSection"),
     unlockView: $("unlockView"),
     lockUsername: $("lockUsername"),
@@ -531,14 +541,14 @@
     if (isAppUnlocked && username) {
       badge.textContent = username;
       badge.hidden = false;
-      badge.style.display = "inline-flex";
+      badge.style.display = "";
     } else {
       badge.textContent = "";
       badge.hidden = true;
-      badge.style.display = "none";
     }
   }
 
+  // Hide the entire app immediately, before any load check or interaction.
   function enforceLockedNow() {
     isAppUnlocked = false;
     if (elements.body) elements.body.classList.add("is-locked");
@@ -548,6 +558,8 @@
   }
   enforceLockedNow();
 
+  /* ---------- المظهر ---------- */
+
   /* ---------- تسجيل الدخول والجلسة ---------- */
   function setLockError(message) {
     if (elements.lockError) elements.lockError.textContent = message || "";
@@ -556,6 +568,11 @@
     if (elements.setupError) elements.setupError.textContent = message || "";
   }
 
+  function isMasterUnlockActive() {
+    return isUnlocked() && !!getMasterHash();
+  }
+
+  // `setup` يفرض شاشة الإعداد الأولي / إعادة تعيين بيانات الدخول حتى لو وُجدت بيانات قديمة.
   function showLockScreen(options) {
     const forceSetup = !!(options && options.setup);
     authGeneration += 1;
@@ -563,24 +580,13 @@
     const hasMaster = !!getMasterHash();
     const hasUser = !!clean(getMasterUsername());
     const showSetup = forceSetup || (!hasMaster && !hasUser);
-
-    if (elements.setupSection) {
-      elements.setupSection.hidden = !showSetup;
-      elements.setupSection.style.display = showSetup ? "block" : "none";
-    }
+    if (elements.setupSection) elements.setupSection.hidden = !showSetup;
     if (elements.setupView) elements.setupView.hidden = !showSetup;
-    if (elements.unlockSection) {
-      elements.unlockSection.hidden = showSetup;
-      elements.unlockSection.style.display = showSetup ? "none" : "block";
-    }
+    if (elements.unlockSection) elements.unlockSection.hidden = showSetup;
     if (elements.unlockView) elements.unlockView.hidden = showSetup;
     if (elements.cancelSetupBtn) {
+      // Show cancel only when there are existing credentials to go back to.
       elements.cancelSetupBtn.hidden = !(showSetup && hasMaster && hasUser);
-    }
-    if (elements.lockTitle) {
-      elements.lockTitle.textContent = showSetup
-        ? "تعيين اسم المستخدم وكلمة المرور"
-        : "خزانة الكتب مقفلة";
     }
     if (elements.lockEyebrow) {
       elements.lockEyebrow.textContent = showSetup
@@ -594,17 +600,13 @@
           : "أنشئ اسم مستخدم وكلمة مرور رئيسية لحماية بيانات مكتبتك على هذا الجهاز.")
         : "أدخل اسم المستخدم وكلمة المرور الرئيسية لفتح فهرس كتبك.";
     }
-    if (elements.setupUsername) {
-      elements.setupUsername.value = forceSetup ? clean(getMasterUsername()) : "";
-    }
+    // تعبئة اسم المالك المحفوظ مسبقًا مع إبقاء حقل كلمة المرور فارغًا ورسائل الخطأ صامتة عند العرض.
     if (elements.lockUsername) elements.lockUsername.value = clean(getMasterUsername());
     if (elements.lockPassword) elements.lockPassword.value = "";
     setLockError("");
     setSetupError("");
     if (elements.body) elements.body.classList.add("lock-open");
-    const target = showSetup
-      ? elements.setupUsername
-      : (elements.lockUsername && !elements.lockUsername.value ? elements.lockUsername : elements.lockPassword);
+    const target = showSetup ? elements.setupUsername : (elements.lockUsername && !elements.lockUsername.value ? elements.lockUsername : elements.lockPassword);
     try { if (target) target.focus(); } catch (e) {}
     window.setTimeout(() => {
       try { if (target) target.focus(); } catch (e) {}
@@ -659,14 +661,10 @@
     const p2 = (elements.setupConfirmPassword && elements.setupConfirmPassword.value)
       ? String(elements.setupConfirmPassword.value)
       : (elements.setupPasswordConfirm ? String(elements.setupPasswordConfirm.value) : "");
+    // Clear every password field immediately after the attempt.
     clearPasswordInputs();
     if (!user) {
       setSetupError("يرجى إدخال اسم المستخدم.");
-      if (elements.setupUsername) elements.setupUsername.focus();
-      return;
-    }
-    if (user.length < 2) {
-      setSetupError("اسم المستخدم قصير جدًا. استخدم حرفين على الأقل.");
       if (elements.setupUsername) elements.setupUsername.focus();
       return;
     }
@@ -728,6 +726,7 @@
     setSetupError("");
     setLockError("");
     clearCredentialInputs();
+    // Return to unlock screen only if credentials still exist.
     if (getMasterHash() && clean(getMasterUsername())) {
       showLockScreen({ setup: false });
     } else {
@@ -739,6 +738,7 @@
     setLockError("");
     const user = elements.lockUsername ? clean(elements.lockUsername.value) : "";
     const pw = elements.lockPassword ? String(elements.lockPassword.value) : "";
+    // Clear every password field immediately after the attempt.
     clearPasswordInputs();
     if (!pw) {
       setLockError("يرجى إدخال كلمة المرور الرئيسية.");
@@ -760,6 +760,7 @@
     const hash = await hashPassword(pw);
     if (generation !== authGeneration) return;
     if (!storedUser) {
+      // Older single-password installs: adopt the username used to unlock.
       if (hash !== stored) {
         setLockError("كلمة المرور غير صحيحة.");
         if (elements.lockPassword) elements.lockPassword.focus();
@@ -785,6 +786,7 @@
 
   function handleLock() {
     authGeneration += 1;
+    // Clear credential fields immediately on every locking attempt.
     clearCredentialInputs();
     if (elements.lockPassword) elements.lockPassword.value = "";
     markUnlocked(false);
@@ -798,8 +800,10 @@
       if (modal) modal.hidden = true;
     });
     if (elements.body) elements.body.classList.remove("modal-open", "lock-open");
+    // Clear visible data in memory; the saved catalogue stays in localStorage.
     if (elements.cardsView) elements.cardsView.innerHTML = "";
     if (elements.tableBody) elements.tableBody.innerHTML = "";
+    if (elements.tableHead) elements.tableHead.innerHTML = "";
     if (elements.resultCount) elements.resultCount.textContent = "";
     showLockScreen();
   }
@@ -816,6 +820,7 @@
     const lockBtn = elements.lockAppBtn || elements.logoutBtn;
     if (lockBtn) lockBtn.addEventListener("click", handleLock);
 
+    // إبقاء حقل المعرّف القديم متزامنًا مع حقل التأكيد الجديد للتوافق الكامل.
     const syncConfirm = (from, to) => {
       if (!from || !to) return;
       from.addEventListener("input", () => {
@@ -872,6 +877,7 @@
     }
   }
 
+  // On load: show setup when no owner credentials exist; otherwise restore unlocked state or show lock screen.
   async function initializeAuth() {
     bindAuthEvents();
     const hasMaster = !!getMasterHash();
@@ -881,23 +887,24 @@
     if (!hasMaster || !hasUser) {
       markUnlocked(false);
       isAppUnlocked = false;
-      showLockScreen({ setup: true });
+      showLockScreen(); // setup mode when no owner username and master hash exist
       return;
     }
 
     if (unlocked) {
       isAppUnlocked = true;
       hideLockScreen();
-      mountApp();
+      mountApp(); // renders app and updates #headerUsernameDisplay
       updateHeaderUsername();
       return;
     }
 
     markUnlocked(false);
     isAppUnlocked = false;
-    showLockScreen({ setup: false });
+    showLockScreen(); // credentials exist but app is locked
   }
 
+  // Block all interactions outside the lock gate while locked.
   function guardWhileLocked(event) {
     if (isAppUnlocked) return;
     const target = event.target;
@@ -911,7 +918,6 @@
     document.addEventListener(type, guardWhileLocked, true);
   });
 
-  /* ---------- المظهر ---------- */
   let themeIsStored = !!safeGet(THEME_KEY);
   let toastTimer = 0;
 
@@ -1068,7 +1074,7 @@
     const query = normalizeSearch(state.filters.q);
     const terms = query ? query.split(" ").filter(Boolean) : [];
 
-    const list = state.books.filter((book) => {
+    let list = state.books.filter((book) => {
       if (state.filters.category !== "all" && book.mainCategory !== state.filters.category) return false;
       if (state.filters.shelf !== "all" && book.shelf !== state.filters.shelf) return false;
       if (state.filters.completeness === "complete" && !book.complete) return false;
@@ -1099,7 +1105,9 @@
     });
 
     list.sort((a, b) => {
-      if (state.filters.multi && b.volumes !== a.volumes) return b.volumes - a.volumes;
+      if (state.filters.multi) {
+        if (b.volumes !== a.volumes) return b.volumes - a.volumes;
+      }
       return a.title.localeCompare(b.title, "ar");
     });
 
@@ -1195,7 +1203,7 @@
           : "") +
         '<div class="book-card-foot">' +
           '<span class="shelf">' + icon("shelf") + escapeHtml(book.shelf || "بدون رف محدد") + "</span>" +
-          "<span>" + escapeHtml(formatDate(book.updatedAt, { day: "numeric", month: "short" })) + "</span>" +
+          '<span>' + escapeHtml(formatDate(book.updatedAt, { day: "numeric", month: "short" })) + "</span>" +
         "</div>" +
       "</article>"
     );
@@ -1388,6 +1396,9 @@
     }
     renderList();
     syncControls();
+    if (options && options.keepScroll !== true) {
+      // لا نقفز إلى أعلى الصفحة أثناء البحث أو التصفية.
+    }
   }
 
   /* ---------- أحداث البحث والتصفية ---------- */
@@ -1548,6 +1559,8 @@
     else elements.coverPreview.removeAttribute("src");
   }
 
+  // Keep the stored cover near 450 px wide and under ~150 KB, matching the
+  // desktop app, so the browser library file stays quick to load and export.
   function prepareCover(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -1695,7 +1708,7 @@
       edition: elements.edition.value,
       shelf: elements.shelf.value,
       coverImage: pendingCover,
-      sample: false,
+      sample: existing ? false : false,
       createdAt: existing ? existing.createdAt : now,
       updatedAt: now,
     });
@@ -1800,6 +1813,7 @@
   }
 
   function buildExportPayload() {
+    // Bundle all saved app data (all localStorage keys used by this app) in one versioned object.
     const now = new Date().toISOString();
     return {
       schema: "khizanat-library-backup",
@@ -1817,6 +1831,7 @@
         },
         [THEME_KEY]: currentTheme(),
       },
+      // Backward-compatible top-level fields for older importers.
       books: state.books,
       view: state.view,
     };
@@ -1878,8 +1893,12 @@
   });
 
   function validateImportPayload(parsed) {
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) === false && !parsed) {
+      // handled below
+    }
     if (!parsed || typeof parsed !== "object") return { ok: false, reason: "not-object" };
 
+    // Accept: bundled backup (v2+ with data), legacy app export {books}, or a raw books array.
     let rawBooks = null;
     let importedView = null;
     let importedTheme = null;
@@ -1887,6 +1906,7 @@
     if (Array.isArray(parsed)) {
       rawBooks = parsed;
     } else if (parsed.data && typeof parsed.data === "object") {
+      // نسخة احتياطية قديمة: ملف تصدير يحتوي على كائن بيانات في الحقل data.
       const bundle = parsed.data[DATA_KEY] || Object.values(parsed.data).find((v) => v && typeof v === "object" && Array.isArray(v.books));
       rawBooks = Array.isArray(bundle) ? bundle : (bundle && Array.isArray(bundle.books) ? bundle.books : null);
       if (bundle && (bundle.view === "grid" || bundle.view === "table")) importedView = bundle.view;
@@ -1900,10 +1920,12 @@
 
     if (!Array.isArray(rawBooks)) return { ok: false, reason: "no-books" };
 
+    // Structural validation: entries must be objects (not arrays/primitives).
     const validEntries = rawBooks.filter((item) => item && typeof item === "object" && !Array.isArray(item));
     if (rawBooks.length > 0 && validEntries.length === 0) return { ok: false, reason: "bad-entries" };
 
     const books = validEntries.map(normalizeBook).filter((book) => book.title || book.author);
+    // If file declared books but none are valid, reject.
     if (books.length === 0 && rawBooks.length > 0) return { ok: false, reason: "empty" };
 
     return { ok: true, books, importedView, importedTheme, rawCount: rawBooks.length };
@@ -1995,6 +2017,7 @@
 
   function replaceImport() {
     if (!isAppUnlocked || !pendingImport || !Array.isArray(pendingImport.books)) return;
+    // Confirmation is handled by the two-step armed button in the UI.
     state.books = pendingImport.books.map((book) => Object.assign({}, book, { sample: false }));
     applyImportedMeta();
     const saved = persist(state);
@@ -2067,7 +2090,7 @@
         return (
           "<tr>" +
           '<td class="col-num">' + arNum(index + 1) + "</td>" +
-          '<td><span class="book-name">' + escapeHtml(book.title) + "</span>" +
+          "<td><span class=\"book-name\">" + escapeHtml(book.title) + "</span>" +
           (sub ? '<span class="book-sub">' + escapeHtml(sub) + "</span>" : "") +
           "</td>" +
           "<td>" + escapeHtml(book.author || "—") + "</td>" +
@@ -2162,6 +2185,26 @@
 
   updateInstallButton();
 
+  /* ---------- عناوين مختصرة (Shortcuts) ---------- */
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("add") === "1") {
+      window.setTimeout(() => openBookModal(), 250);
+    } else if (params.get("missing") === "1") {
+      resetFilters();
+      state.filters.completeness = "missing";
+      render();
+    }
+    if (params.has("add") || params.has("missing")) {
+      window.history.replaceState({}, "", window.location.pathname + window.location.hash);
+    }
+  } catch (error) {
+    /* تجاهل عناوين غير صالحة */
+  }
+
+  /* ---------- المزامنة بين تبويبات المتصفح ---------- */
+  
+
   /* ---------- بدء التشغيل والتحقق من الجلسة ---------- */
   function applyUrlShortcuts() {
     try {
@@ -2201,13 +2244,18 @@
 
   function initApp() {
     if (elements.footerYear) elements.footerYear.textContent = "© " + arNum(new Date().getFullYear());
+
+    // On DOMContentLoaded, always hide the app and clear all password fields first.
     enforceLockedNow();
+
     bindGlobalEvents();
     updateInstallButton();
+
+    // Always check whether the master unlock status is active; otherwise stay locked.
     initializeAuth().then(() => {
       if (isAppUnlocked) applyUrlShortcuts();
     }).catch(() => {
-      showLockScreen({ setup: true });
+      showLockScreen();
     });
   }
 

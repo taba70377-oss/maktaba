@@ -3347,9 +3347,9 @@ body.is-logged-out .app-footer { filter: blur(2px); pointer-events: none; user-s
   margin-top: 12px;
   padding: 10px 14px;
   border-radius: 10px;
-  background: transparent;
   border: 1px solid #d4af37;
-  color: #2f5233;
+  background: transparent;
+  color: #1f4632;
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -3358,32 +3358,36 @@ body.is-logged-out .app-footer { filter: blur(2px); pointer-events: none; user-s
   cursor: pointer;
   transition: all 0.2s ease;
 }
+#resetCredentialsBtn:hover,
 .lock-reset-btn:hover,
+#resetCredentialsBtn:focus-visible,
 .lock-reset-btn:focus-visible {
-  background: rgba(212, 175, 55, 0.12);
-  color: #1f3a2a;
+  background: rgba(212, 175, 55, 0.14);
+  color: #1f4632;
   border-color: #c9a227;
 }
+#resetCredentialsBtn:focus-visible,
 .lock-reset-btn:focus-visible {
   outline: 2px solid rgba(212, 175, 55, 0.55);
   outline-offset: 2px;
 }
+#resetCredentialsBtn[hidden],
 .lock-reset-btn[hidden] { display: none !important; }
 .lock-cancel-btn {
   margin-top: 10px;
 }
-[data-theme="dark"] #resetCredentialsBtn,
-[data-theme="dark"] .lock-reset-btn {
-  color: #e8dcc3;
+html[data-theme="dark"] #resetCredentialsBtn,
+html[data-theme="dark"] .lock-reset-btn {
+  color: #f2d379;
   border-color: rgba(212, 175, 55, 0.7);
   background: transparent;
 }
-[data-theme="dark"] #resetCredentialsBtn:hover,
-[data-theme="dark"] #resetCredentialsBtn:focus-visible,
-[data-theme="dark"] .lock-reset-btn:hover,
-[data-theme="dark"] .lock-reset-btn:focus-visible {
+html[data-theme="dark"] #resetCredentialsBtn:hover,
+html[data-theme="dark"] #resetCredentialsBtn:focus-visible,
+html[data-theme="dark"] .lock-reset-btn:hover,
+html[data-theme="dark"] .lock-reset-btn:focus-visible {
   background: rgba(212, 175, 55, 0.14);
-  color: #fbf5e6;
+  color: #f2d379;
 }
 
 #headerUsernameDisplay {
