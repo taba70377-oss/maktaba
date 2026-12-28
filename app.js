@@ -101,17 +101,16 @@
   }
   function isUnlocked() {
     try {
-      if (localStorage.getItem(UNLOCKED_KEY) === "true") return true;
-      // Older builds kept the flag in sessionStorage; honour it once.
       return sessionStorage.getItem(UNLOCKED_KEY) === "true";
     } catch (e) { return false; }
   }
   function markUnlocked(on) {
     try {
-      if (on) localStorage.setItem(UNLOCKED_KEY, "true");
-      else localStorage.removeItem(UNLOCKED_KEY);
-      sessionStorage.removeItem(UNLOCKED_KEY);
+      if (on) sessionStorage.setItem(UNLOCKED_KEY, "true");
+      else sessionStorage.removeItem(UNLOCKED_KEY);
     } catch (e) {}
+    // Session unlock belongs to the current browser tab only.
+    try { localStorage.removeItem(UNLOCKED_KEY); } catch (e) {}
   }
 
   let isAppUnlocked = false;
@@ -540,13 +539,15 @@
     const username = clean(getMasterUsername());
     if (isAppUnlocked && username) {
       badge.textContent = username;
+      badge.style.display = "inline-flex";
       badge.hidden = false;
-      badge.style.display = "";
     } else {
       badge.textContent = "";
+      badge.style.display = "none";
       badge.hidden = true;
     }
   }
+  window.updateHeaderUsername = updateHeaderUsername;
 
   // Hide the entire app immediately, before any load check or interaction.
   function enforceLockedNow() {
@@ -573,6 +574,19 @@
   }
 
   // `setup` يفرض شاشة الإعداد الأولي / إعادة تعيين بيانات الدخول حتى لو وُجدت بيانات قديمة.
+  function toggleAuthScreens(showSetup) {
+    const setup = !!showSetup;
+    if (elements.setupSection) elements.setupSection.hidden = !setup;
+    if (elements.setupView) elements.setupView.hidden = !setup;
+    if (elements.unlockSection) elements.unlockSection.hidden = setup;
+    if (elements.unlockView) elements.unlockView.hidden = setup;
+    if (elements.cancelSetupBtn) {
+      // Show cancel only when existing credentials can be returned to.
+      elements.cancelSetupBtn.hidden = !(setup && !!getMasterHash());
+    }
+  }
+  window.toggleAuthScreens = toggleAuthScreens;
+
   function showLockScreen(options) {
     const forceSetup = !!(options && options.setup);
     authGeneration += 1;
@@ -580,14 +594,7 @@
     const hasMaster = !!getMasterHash();
     const hasUser = !!clean(getMasterUsername());
     const showSetup = forceSetup || (!hasMaster && !hasUser);
-    if (elements.setupSection) elements.setupSection.hidden = !showSetup;
-    if (elements.setupView) elements.setupView.hidden = !showSetup;
-    if (elements.unlockSection) elements.unlockSection.hidden = showSetup;
-    if (elements.unlockView) elements.unlockView.hidden = showSetup;
-    if (elements.cancelSetupBtn) {
-      // Show cancel only when there are existing credentials to go back to.
-      elements.cancelSetupBtn.hidden = !(showSetup && hasMaster && hasUser);
-    }
+    toggleAuthScreens(showSetup);
     if (elements.lockEyebrow) {
       elements.lockEyebrow.textContent = showSetup
         ? "الإعداد الأولي · خصوصية تامة"
@@ -673,11 +680,6 @@
       if (elements.setupPassword) elements.setupPassword.focus();
       return;
     }
-    if (p1.length < 4) {
-      setSetupError("كلمة المرور قصيرة جدًا. استخدم ٤ أحرف على الأقل.");
-      if (elements.setupPassword) elements.setupPassword.focus();
-      return;
-    }
     if (p1 !== p2) {
       setSetupError("كلمتا المرور غير متطابقتين.");
       if (elements.setupPassword) elements.setupPassword.focus();
@@ -726,11 +728,10 @@
     setSetupError("");
     setLockError("");
     clearCredentialInputs();
-    // Return to unlock screen only if credentials still exist.
-    if (getMasterHash() && clean(getMasterUsername())) {
-      showLockScreen({ setup: false });
-    } else {
-      showLockScreen({ setup: true });
+    toggleAuthScreens(false);
+    if (elements.lockUsername) {
+      if (!elements.lockUsername.value) elements.lockUsername.value = clean(getMasterUsername());
+      try { elements.lockUsername.focus(); } catch (e) {}
     }
   }
 
@@ -877,9 +878,10 @@
     }
   }
 
-  // On load: show setup when no owner credentials exist; otherwise restore unlocked state or show lock screen.
-  async function initializeAuth() {
+  // On load: show setup when no owner credentials exist; otherwise restore session unlock or show lock screen.
+  async function initAuthSystem() {
     bindAuthEvents();
+    try { localStorage.removeItem(UNLOCKED_KEY); } catch (e) {}
     const hasMaster = !!getMasterHash();
     const hasUser = !!clean(getMasterUsername());
     const unlocked = isUnlocked();
@@ -887,14 +889,17 @@
     if (!hasMaster || !hasUser) {
       markUnlocked(false);
       isAppUnlocked = false;
-      showLockScreen(); // setup mode when no owner username and master hash exist
+      if (elements.body) elements.body.classList.add("is-locked");
+      if (elements.lockScreen) elements.lockScreen.hidden = false;
+      toggleAuthScreens(true);
       return;
     }
 
     if (unlocked) {
       isAppUnlocked = true;
-      hideLockScreen();
-      mountApp(); // renders app and updates #headerUsernameDisplay
+      if (elements.body) elements.body.classList.remove("is-locked");
+      if (elements.lockScreen) elements.lockScreen.hidden = true;
+      mountApp();
       updateHeaderUsername();
       return;
     }
@@ -903,6 +908,7 @@
     isAppUnlocked = false;
     showLockScreen(); // credentials exist but app is locked
   }
+  window.initAuthSystem = initAuthSystem;
 
   // Block all interactions outside the lock gate while locked.
   function guardWhileLocked(event) {
@@ -2252,7 +2258,7 @@
     updateInstallButton();
 
     // Always check whether the master unlock status is active; otherwise stay locked.
-    initializeAuth().then(() => {
+    initAuthSystem().then(() => {
       if (isAppUnlocked) applyUrlShortcuts();
     }).catch(() => {
       showLockScreen();
