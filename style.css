@@ -3340,6 +3340,7 @@ body.is-logged-out .app-footer { filter: blur(2px); pointer-events: none; user-s
 }
 
 /* Reset/setup trigger on lock card */
+#resetCredentialsBtn,
 .lock-reset-btn {
   display: block;
   width: 100%;
@@ -3371,11 +3372,14 @@ body.is-logged-out .app-footer { filter: blur(2px); pointer-events: none; user-s
 .lock-cancel-btn {
   margin-top: 10px;
 }
+[data-theme="dark"] #resetCredentialsBtn,
 [data-theme="dark"] .lock-reset-btn {
   color: #e8dcc3;
   border-color: rgba(212, 175, 55, 0.7);
   background: transparent;
 }
+[data-theme="dark"] #resetCredentialsBtn:hover,
+[data-theme="dark"] #resetCredentialsBtn:focus-visible,
 [data-theme="dark"] .lock-reset-btn:hover,
 [data-theme="dark"] .lock-reset-btn:focus-visible {
   background: rgba(212, 175, 55, 0.14);
