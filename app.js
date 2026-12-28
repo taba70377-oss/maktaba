@@ -374,17 +374,24 @@
     body: document.body,
     lockScreen: $("lockScreen"),
     lockSub: $("lockSub"),
+    lockEyebrow: $("lockEyebrow"),
     setupSection: $("setupSection"),
+    setupView: $("setupView"),
     setupUsername: $("setupUsername"),
     setupPassword: $("setupPassword"),
-    setupPasswordConfirm: $("setupPasswordConfirm"),
+    setupConfirmPassword: $("setupConfirmPassword"),
+    setupPasswordConfirm: $("setupPasswordConfirm"), // معرّف قديم للتوافق
     setupError: $("setupError"),
-    setupBtn: $("setupBtn"),
+    saveSetupBtn: $("saveSetupBtn"),
+    setupBtn: $("setupBtn"), // معرّف قديم للتوافق
     unlockSection: $("unlockSection"),
+    unlockView: $("unlockView"),
     lockUsername: $("lockUsername"),
     lockPassword: $("lockPassword"),
     lockError: $("lockError"),
     unlockBtn: $("unlockBtn"),
+    resetCredentialsBtn: $("resetCredentialsBtn"),
+    changeCredentialsBtn: $("changeCredentialsBtn"),
     lockAppBtn: $("lockAppBtn"),
     logoutBtn: $("lockAppBtn") || $("logoutBtn"),
     headerUsernameDisplay: $("headerUsernameDisplay"),
@@ -458,7 +465,7 @@
   };
 
   function clearPasswordInputs() {
-    ["lockPassword", "setupPassword", "setupPasswordConfirm"].forEach((id) => {
+    ["lockPassword", "setupPassword", "setupConfirmPassword", "setupPasswordConfirm"].forEach((id) => {
       const input = $(id);
       if (input) input.value = "";
     });
@@ -515,25 +522,45 @@
     return isUnlocked() && !!getMasterHash();
   }
 
-  function showLockScreen() {
+  // `setup` يفرض شاشة الإعداد الأولي / إعادة تعيين بيانات الدخول حتى لو وُجدت بيانات قديمة.
+  function showLockScreen(options) {
+    const forceSetup = !!(options && options.setup);
     authGeneration += 1;
     enforceLockedNow();
     const hasMaster = !!getMasterHash();
-    if (elements.setupSection) elements.setupSection.hidden = hasMaster;
-    if (elements.unlockSection) elements.unlockSection.hidden = !hasMaster;
-    if (elements.lockSub) {
-      elements.lockSub.textContent = hasMaster
-        ? "أدخل اسم المستخدم وكلمة المرور الرئيسية لفتح فهرس كتبك."
-        : "أنشئ اسم مستخدم وكلمة مرور رئيسية لحماية بيانات مكتبتك على هذا الجهاز.";
+    const hasUser = !!clean(getMasterUsername());
+    const showSetup = forceSetup || (!hasMaster && !hasUser);
+    if (elements.setupSection) elements.setupSection.hidden = !showSetup;
+    if (elements.setupView) elements.setupView.hidden = !showSetup;
+    if (elements.unlockSection) elements.unlockSection.hidden = showSetup;
+    if (elements.unlockView) elements.unlockView.hidden = showSetup;
+    if (elements.lockEyebrow) {
+      elements.lockEyebrow.textContent = showSetup
+        ? "الإعداد الأولي · خصوصية تامة"
+        : "خصوصية تامة · بياناتك على جهازك";
     }
-    if (elements.body) elements.body.classList.add("lock-open");
+    if (elements.lockSub) {
+      elements.lockSub.textContent = showSetup
+        ? (forceSetup
+          ? "عيّن اسم مستخدم وكلمة مرور رئيسية جديدة لحماية بيانات مكتبتك على هذا الجهاز."
+          : "أنشئ اسم مستخدم وكلمة مرور رئيسية لحماية بيانات مكتبتك على هذا الجهاز.")
+        : "أدخل اسم المستخدم وكلمة المرور الرئيسية لفتح فهرس كتبك.";
+    }
+    // تعبئة اسم المالك المحفوظ مسبقًا مع إبقاء حقل كلمة المرور فارغًا ورسائل الخطأ صامتة عند العرض.
+    if (elements.lockUsername) elements.lockUsername.value = clean(getMasterUsername());
+    if (elements.lockPassword) elements.lockPassword.value = "";
     setLockError("");
     setSetupError("");
-    const target = hasMaster ? elements.lockUsername : elements.setupUsername;
+    if (elements.body) elements.body.classList.add("lock-open");
+    const target = showSetup ? elements.setupUsername : (elements.lockUsername && !elements.lockUsername.value ? elements.lockUsername : elements.lockPassword);
     try { if (target) target.focus(); } catch (e) {}
     window.setTimeout(() => {
       try { if (target) target.focus(); } catch (e) {}
     }, 0);
+  }
+
+  function showSetupMode() {
+    showLockScreen({ setup: true });
   }
 
   function hideLockScreen() {
@@ -577,7 +604,9 @@
     setSetupError("");
     const user = elements.setupUsername ? clean(elements.setupUsername.value) : "";
     const p1 = elements.setupPassword ? String(elements.setupPassword.value) : "";
-    const p2 = elements.setupPasswordConfirm ? String(elements.setupPasswordConfirm.value) : "";
+    const p2 = (elements.setupConfirmPassword && elements.setupConfirmPassword.value)
+      ? String(elements.setupConfirmPassword.value)
+      : (elements.setupPasswordConfirm ? String(elements.setupPasswordConfirm.value) : "");
     // Clear every password field immediately after the attempt.
     clearPasswordInputs();
     if (!user) {
@@ -591,7 +620,7 @@
       return;
     }
     if (!p1 || !p2) {
-      setSetupError("يرجى إدخال كلمة المرور وتأكيدها.");
+      setSetupError("يرجى إدخال كلمة المرور الرئيسية وتأكيدها.");
       if (elements.setupPassword) elements.setupPassword.focus();
       return;
     }
@@ -615,7 +644,31 @@
     hideLockScreen();
     mountApp();
     updateHeaderUsername();
-    toast("تم إنشاء حساب المالك وفتح الخزانة.");
+    toast("تم حفظ بيانات الدخول وفتح الخزانة.");
+  }
+
+  function handleResetCredentials() {
+    authGeneration += 1;
+    markUnlocked(false);
+    isAppUnlocked = false;
+    pendingImport = null;
+    pendingDeleteId = null;
+    replaceArmed = false;
+    clearSampleArmed = false;
+    try {
+      [MASTER_KEY, MASTER_USER_KEY, LEGACY_MASTER_KEY, LEGACY_MASTER_USER_KEY, UNLOCKED_KEY].forEach((key) => {
+        localStorage.removeItem(key);
+        sessionStorage.removeItem(key);
+      });
+    } catch (e) {}
+    [elements.bookModal, elements.deleteModal, elements.dataModal].forEach((modal) => {
+      if (modal) modal.hidden = true;
+    });
+    if (elements.body) elements.body.classList.remove("modal-open", "lock-open");
+    if (elements.cardsView) elements.cardsView.innerHTML = "";
+    if (elements.tableBody) elements.tableBody.innerHTML = "";
+    if (elements.resultCount) elements.resultCount.textContent = "";
+    showSetupMode();
   }
 
   async function handleUnlock() {
@@ -624,19 +677,19 @@
     const pw = elements.lockPassword ? String(elements.lockPassword.value) : "";
     // Clear every password field immediately after the attempt.
     clearPasswordInputs();
+    if (!pw) {
+      setLockError("يرجى إدخال كلمة المرور الرئيسية.");
+      if (elements.lockPassword) elements.lockPassword.focus();
+      return;
+    }
     if (!user) {
       setLockError("يرجى إدخال اسم المستخدم.");
       if (elements.lockUsername) elements.lockUsername.focus();
       return;
     }
-    if (!pw) {
-      setLockError("يرجى إدخال كلمة المرور.");
-      if (elements.lockPassword) elements.lockPassword.focus();
-      return;
-    }
     const stored = getMasterHash();
     if (!stored) {
-      showLockScreen();
+      showSetupMode();
       return;
     }
     const storedUser = clean(getMasterUsername());
@@ -665,7 +718,6 @@
     hideLockScreen();
     mountApp();
     updateHeaderUsername();
-    mountApp();
     toast("تم فتح التطبيق بنجاح.");
   }
 
@@ -695,9 +747,23 @@
 
   function bindAuthEvents() {
     if (elements.unlockBtn) elements.unlockBtn.addEventListener("click", handleUnlock);
+    if (elements.saveSetupBtn) elements.saveSetupBtn.addEventListener("click", handleSetupMaster);
     if (elements.setupBtn) elements.setupBtn.addEventListener("click", handleSetupMaster);
+    if (elements.resetCredentialsBtn) elements.resetCredentialsBtn.addEventListener("click", handleResetCredentials);
+    if (elements.changeCredentialsBtn) elements.changeCredentialsBtn.addEventListener("click", handleResetCredentials);
     const lockBtn = elements.lockAppBtn || elements.logoutBtn;
     if (lockBtn) lockBtn.addEventListener("click", handleLock);
+
+    // إبقاء حقل المعرّف القديم متزامنًا مع حقل التأكيد الجديد للتوافق الكامل.
+    const syncConfirm = (from, to) => {
+      if (!from || !to) return;
+      from.addEventListener("input", () => {
+        if (to.value !== from.value) to.value = from.value;
+        setSetupError("");
+      });
+    };
+    syncConfirm(elements.setupConfirmPassword, elements.setupPasswordConfirm);
+    syncConfirm(elements.setupPasswordConfirm, elements.setupConfirmPassword);
 
     if (elements.lockUsername) {
       elements.lockUsername.addEventListener("input", () => setLockError(""));
@@ -723,25 +789,39 @@
         }
       });
     }
-    if (elements.setupPassword) elements.setupPassword.addEventListener("input", () => setSetupError(""));
+    if (elements.setupPassword) {
+      elements.setupPassword.addEventListener("input", () => setSetupError(""));
+      elements.setupPassword.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          if (elements.setupConfirmPassword) elements.setupConfirmPassword.focus();
+        }
+      });
+    }
+    if (elements.setupConfirmPassword) {
+      elements.setupConfirmPassword.addEventListener("input", () => setSetupError(""));
+      elements.setupConfirmPassword.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); handleSetupMaster(); }
+      });
+    }
     if (elements.setupPasswordConfirm) {
-      elements.setupPasswordConfirm.addEventListener("input", () => setSetupError(""));
       elements.setupPasswordConfirm.addEventListener("keydown", (e) => {
         if (e.key === "Enter") { e.preventDefault(); handleSetupMaster(); }
       });
     }
   }
 
-  // On load: show setup when no credentials exist; otherwise restore unlocked state or show lock screen.
+  // On load: show setup when no owner credentials exist; otherwise restore unlocked state or show lock screen.
   async function initializeAuth() {
     bindAuthEvents();
     const hasMaster = !!getMasterHash();
+    const hasUser = !!clean(getMasterUsername());
     const unlocked = isUnlocked();
 
-    if (!hasMaster) {
+    if (!hasMaster || !hasUser) {
       markUnlocked(false);
       isAppUnlocked = false;
-      showLockScreen(); // shows setup mode when no master credentials exist
+      showLockScreen(); // setup mode when no owner username and master hash exist
       return;
     }
 

@@ -3292,6 +3292,7 @@ body.is-logged-out .app-footer { filter: blur(2px); pointer-events: none; user-s
 #lockScreen .lock-field { display: block; margin: 0 0 16px; }
 #lockScreen #setupUsername,
 #lockScreen #setupPassword,
+#lockScreen #setupConfirmPassword,
 #lockScreen #setupPasswordConfirm,
 #lockScreen #lockUsername,
 #lockScreen #lockPassword {
@@ -3300,7 +3301,42 @@ body.is-logged-out .app-footer { filter: blur(2px); pointer-events: none; user-s
   padding: 11px 14px;
   box-sizing: border-box;
 }
-#setupSection[hidden], #unlockSection[hidden] { display: none !important; }
+#setupSection[hidden], #unlockSection[hidden],
+#setupView[hidden], #unlockView[hidden],
+#setupPasswordConfirm[hidden], #setupBtn[hidden] { display: none !important; }
+.lock-view { display: block; }
+.lock-reset-wrap {
+  margin: 14px 0 0;
+  text-align: center;
+}
+.lock-reset {
+  display: inline-block;
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--emerald, #1F5A42);
+  background: none;
+  border: 0;
+  border-bottom: 1px dashed rgba(31, 90, 66, 0.45);
+  cursor: pointer;
+  transition: color .18s ease, border-color .18s ease;
+}
+.lock-reset:hover,
+.lock-reset:focus-visible {
+  color: var(--gold-deep, #8A6520);
+  border-bottom-color: var(--gold-deep, #8A6520);
+}
+.lock-reset:focus-visible { outline: 2px solid var(--gold, #C9A44A); outline-offset: 3px; border-radius: 3px; }
+[data-theme="dark"] .lock-reset {
+  color: #D6BC72;
+  border-bottom-color: rgba(214, 188, 114, 0.45);
+}
+[data-theme="dark"] .lock-reset:hover,
+[data-theme="dark"] .lock-reset:focus-visible {
+  color: #F3EBDD;
+  border-bottom-color: #F3EBDD;
+}
 
 #headerUsernameDisplay {
   display: inline-flex;
