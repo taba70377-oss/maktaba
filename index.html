@@ -68,6 +68,10 @@
     <symbol id="i-library" viewBox="0 0 24 24"><path d="M3 21h18M4 21V8l8-5 8 5v13"/><path d="M8 21v-7h8v7M8 10.5h8"/></symbol>
     <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="m12 3 1.9 5.4L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.6L12 3Z"/><path d="m18.5 16.5.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/><path d="M12 14.5v2.5"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10Z"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 5 7 7-7 7"/></symbol>
   </svg>
 
   <header class="site-header" id="siteHeader">
@@ -87,6 +91,11 @@
         <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="تبديل المظهر الداكن" title="تبديل المظهر">
           <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
           <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+        </button>
+        <button class="btn btn-ghost settings-nav-btn" id="settingsBtn" type="button" aria-label="الإعدادات والمزامنة السحابية" title="الإعدادات والمزامنة السحابية" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
+          <span class="btn-label">الإعدادات</span>
+          <span class="cloud-dot" id="headerCloudDot" aria-hidden="true" hidden></span>
         </button>
         <button class="btn btn-ghost" id="dataBtn" type="button">
           <svg class="icon" aria-hidden="true"><use href="#i-sync"></use></svg>
@@ -111,6 +120,7 @@
   </header>
 
   <main id="main">
+    <div id="libraryViewWrap">
     <section class="intro" aria-labelledby="introTitle">
       <div class="intro-copy">
         <p class="eyebrow"><span class="eyebrow-dot"></span> فهرسك الورقي، في جيبك</p>
@@ -285,6 +295,125 @@
       <div class="about-item"><svg class="icon" aria-hidden="true"><use href="#i-shelf"></use></svg><span>رفوف مرتّبة وواضحة</span></div>
       <div class="about-item"><svg class="icon" aria-hidden="true"><use href="#i-gem"></use></svg><span>بياناتك محفوظة على جهازك</span></div>
       <div class="about-item"><svg class="icon" aria-hidden="true"><use href="#i-print"></use></svg><span>قائمة نواقص جاهزة للطباعة</span></div>
+    </section>
+    </div>
+
+    <!-- صفحة الإعدادات والمزامنة السحابية -->
+    <section id="settingsPage" class="settings-page" aria-labelledby="settingsTitle" hidden>
+      <div class="settings-topbar">
+        <button class="btn btn-outline settings-back-btn" id="settingsBackBtn" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+          العودة إلى المكتبة
+        </button>
+        <div class="settings-heading">
+          <p class="section-kicker">تفضيلات الخزانة</p>
+          <h1 id="settingsTitle">الإعدادات</h1>
+          <p class="settings-lead">أدِر الاتصال بالتخزين السحابي لحماية مكتبتك واستعادتها على أي جهاز، واضبط مظهر التطبيق.</p>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <section class="settings-card settings-card-wide" aria-labelledby="cloudCardTitle">
+          <div class="settings-card-head">
+            <span class="settings-icon"><svg class="icon" aria-hidden="true"><use href="#i-cloud"></use></svg></span>
+            <div class="settings-card-head-copy">
+              <h2 id="cloudCardTitle">المزامنة السحابية والتخزين البعيد</h2>
+              <p>يرفع السحاب هنا نسخة من مكتبتك ويحفظها على الخادم بعيدًا عن المتصفح؛ فإذا مُسحت بيانات المتصفح أو انتقلت من اللابتوب إلى الهاتف، تظل بياناتك ومكتبتك محفوظة ومحميّة على الخادم وتستطيع استعادتها بسهولة.</p>
+            </div>
+          </div>
+
+          <div class="cloud-status-row">
+            <span class="cloud-config-badge" id="cloudConfigBadge" data-state="off">غير مرتبط بخادم سحابي</span>
+            <span class="cloud-last-sync" id="cloudLastSyncText">لم تتم مزامنة سحابية من هذا الجهاز بعد.</span>
+          </div>
+
+          <form id="cloudSettingsForm" class="settings-form" novalidate>
+            <div class="field field-wide">
+              <label for="cloudEndpointUrl">رابط الخادم / نقطة النهاية السحابية (Endpoint URL) <span class="req">*</span></label>
+              <input id="cloudEndpointUrl" name="endpointUrl" type="url" dir="ltr" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/api/library">
+              <p class="field-hint">عنوان خادم التخزين السحابي الذي يستقبل بيانات المكتبة بصيغة JSON ويعيدها عند طلب الاستعادة.</p>
+              <p class="field-error" data-error-for="cloudEndpointUrl"></p>
+            </div>
+
+            <div class="field field-wide">
+              <label for="cloudAuthToken">مفتاح المصادقة / الرمز السري (Auth Key / Token) <span class="optional">اختياري إن كان الخادم لا يشترط مفتاحًا</span></label>
+              <div class="token-input-wrap" dir="ltr">
+                <input id="cloudAuthToken" name="authToken" type="password" dir="ltr" autocomplete="off" spellcheck="false" placeholder="Enter your auth token or API key…">
+                <button type="button" class="token-toggle-btn" id="toggleCloudTokenBtn" aria-label="إظهار مفتاح المصادقة" aria-pressed="false" title="إظهار / إخفاء المفتاح">
+                  <svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>
+                </button>
+              </div>
+              <p class="field-error" data-error-for="cloudAuthToken"></p>
+            </div>
+
+            <div class="cloud-auto-note">
+              <svg class="icon" aria-hidden="true"><use href="#i-sync"></use></svg>
+              <p><strong>رفع تلقائي عند إضافة كتاب:</strong> تقرأ دالة المزامنة هذه القيم المحفوظة محليًا تلقائيًا، وترسل طلب رفع إلى الخادم في كل مرة تُضيف فيها كتابًا جديدًا إلى مكتبتك.</p>
+            </div>
+
+            <div class="settings-actions">
+              <button class="btn btn-gold" type="submit" id="saveCloudSettingsBtn">
+                <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+                حفظ الإعدادات
+              </button>
+              <button class="btn btn-quiet" type="button" id="clearCloudSettingsBtn">مسح بيانات الاتصال</button>
+            </div>
+          </form>
+          <div id="cloudSettingsStatus" class="cloud-status-msg" role="status" aria-live="polite"></div>
+        </section>
+
+        <section class="settings-card" aria-labelledby="cloudActionsTitle">
+          <div class="settings-card-head">
+            <span class="settings-icon"><svg class="icon" aria-hidden="true"><use href="#i-sync"></use></svg></span>
+            <div class="settings-card-head-copy">
+              <h2 id="cloudActionsTitle">رفع واستعادة المكتبة</h2>
+              <p>ارفع نسخة فورية إلى الخادم متى شئت، أو استرجع مكتبتك المحفوظة من السحابة إلى هذا الجهاز.</p>
+            </div>
+          </div>
+          <div class="settings-actions settings-actions-stack">
+            <button class="btn btn-emerald" type="button" id="cloudUploadNowBtn">
+              <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
+              رفع المكتبة إلى السحابة الآن
+            </button>
+            <button class="btn btn-outline" type="button" id="cloudDownloadNowBtn">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+              استعادة المكتبة من السحابة
+            </button>
+          </div>
+          <p class="cloud-activity" id="cloudSyncActivity" aria-live="polite"></p>
+
+          <div class="import-choice cloud-restore-choice" id="cloudRestoreChoice" hidden>
+            <p>وصلت من الخادم نسخة تضم <strong id="cloudRestoreCount">٠</strong> كتابًا. اختر طريقة استعادتها:</p>
+            <div class="data-actions">
+              <button class="btn btn-gold" type="button" id="cloudMergeBtn">دمج مع مكتبتي الحالية</button>
+              <button class="btn btn-outline" type="button" id="cloudReplaceBtn">استبدال المكتبة بالنسخة السحابية</button>
+              <button class="btn btn-quiet" type="button" id="cloudCancelRestoreBtn">إلغاء</button>
+            </div>
+            <p class="data-note data-note-warn">اختيار «استبدال» يستبدل كتب هذا الجهاز بكتب النسخة السحابية بالكامل.</p>
+          </div>
+        </section>
+
+        <section class="settings-card" aria-labelledby="appearanceSettingsTitle">
+          <div class="settings-card-head">
+            <span class="settings-icon"><svg class="icon" aria-hidden="true"><use href="#i-moon"></use></svg></span>
+            <div class="settings-card-head-copy">
+              <h2 id="appearanceSettingsTitle">المظهر والنسخ الاحتياطي</h2>
+              <p>تُحفظ بيانات المكتبة وإعدادات الاتصال في التخزين المحلي لهذا المتصفح، ويمكنك دائمًا حفظ نسخة ملف أيضًا.</p>
+            </div>
+          </div>
+          <div class="settings-actions settings-actions-stack">
+            <button class="btn btn-outline" type="button" id="settingsThemeBtn">
+              <svg class="icon" aria-hidden="true"><use href="#i-moon"></use></svg>
+              <span id="settingsThemeLabel">تفعيل الوضع الليلي</span>
+            </button>
+            <button class="btn btn-quiet" type="button" id="settingsOpenDataBtn">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+              تصدير واستيراد ملفات JSON / CSV
+            </button>
+          </div>
+          <p class="settings-security-note">تُحفظ بيانات الدخول للسحابة في <code dir="ltr">localStorage</code> على هذا المتصفح فقط، ولا تُرسل إلى أي جهة سوى الرابط الذي تحدده بنفسك.</p>
+        </section>
+      </div>
     </section>
   </main>
 
@@ -499,10 +628,21 @@
           </div>
         </div>
 
+        <div class="data-block data-block-cloud">
+          <div class="data-block-head">
+            <span class="data-icon"><svg class="icon" aria-hidden="true"><use href="#i-cloud"></use></svg></span>
+            <div><h3>المزامنة السحابية التلقائية</h3><p id="dataModalCloudStatus">اربط خادمك السحابي ليُحفظ للمكتبة نسخة بعيدة تُرفع تلقائيًا عند إضافة كل كتاب.</p></div>
+          </div>
+          <div class="data-actions">
+            <button class="btn btn-gold" type="button" id="dataModalCloudUploadBtn"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg> رفع إلى السحابة</button>
+            <button class="btn btn-outline" type="button" id="dataModalCloudSettingsBtn"><svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg> إعدادات السحابة</button>
+          </div>
+        </div>
+
         <div class="data-block data-block-soft">
           <div class="data-block-head">
             <span class="data-icon"><svg class="icon" aria-hidden="true"><use href="#i-sync"></use></svg></span>
-            <div><h3>للمزامنة بين اللابتوب والجوال</h3></div>
+            <div><h3>للمزامنة اليدوية بالملفات بين اللابتوب والجوال</h3></div>
           </div>
           <ol class="sync-steps">
             <li>صدّر ملف JSON من الجهاز الأول.</li>
@@ -532,7 +672,7 @@
           </div>
         </div>
 
-        <p class="data-foot"><svg class="icon" aria-hidden="true"><use href="#i-gem"></use></svg> كل شيء محفوظ داخل متصفحك. لا يتم إرسال أي بيانات إلى الإنترنت.</p>
+        <p class="data-foot"><svg class="icon" aria-hidden="true"><use href="#i-gem"></use></svg> تُحفظ مكتبتك أولًا داخل متصفحك على جهازك، ولا تُرسل إلى الإنترنت إلا إلى رابط الخادم السحابي الذي تدخله وتُحفظه بنفسك في صفحة الإعدادات.</p>
       </div>
     </div>
   </div>

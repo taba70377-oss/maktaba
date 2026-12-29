@@ -4,6 +4,8 @@
 
   const DATA_KEY = "khizanat.catalog.v1";
   const THEME_KEY = "khizanat.theme.v1";
+  const CLOUD_SETTINGS_KEY = "khizanat.cloud.settings.v1";
+  const CLOUD_META_KEY = "khizanat.cloud.meta.v1";
   const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
   const DEFAULT_CATEGORIES = ["القانون", "التاريخ", "الأدب", "الفلسفة", "الشريعة", "المعاجم", "أخرى"];
 
@@ -54,17 +56,17 @@
       id: clean(src.id) || uid(),
       title: clean(src.title || src.name),
       author: clean(src.author || src.writer),
-      mainCategory: clean(src.mainCategory || src.category) || "أخرى",
-      subCategory: clean(src.subCategory || src.subcategory || ""),
+      mainCategory: clean(src.mainCategory || src.main_category || src.category) || "أخرى",
+      subCategory: clean(src.subCategory || src.sub_category || src.subcategory || ""),
       publisher: clean(src.publisher || ""),
       edition: clean(src.edition || ""),
       shelf: clean(src.shelf || src.shelfLocation || ""),
       condition: clean(src.condition || src.status) || "جيد",
       volumes: Number.isFinite(vol) && vol > 0 ? vol : 1,
       hasAudio,
-      audioNotes: clean(src.audioNotes || ""),
+      audioNotes: clean(src.audioNotes || src.audio_notes || ""),
       complete,
-      missingParts: complete ? "" : clean(src.missingParts || src.missing || ""),
+      missingParts: complete ? "" : clean(src.missingParts || src.missing_parts || src.missing || ""),
       cover: typeof src.cover === "string" ? src.cover : (typeof src.coverImage === "string" ? src.coverImage : ""),
       notes: clean(src.notes || ""),
       sample: src.sample === true,
@@ -153,6 +155,15 @@
     pendingImport: null,
     theme: "light",
     deferredInstall: null,
+    settingsOpen: false,
+    pendingCloudBooks: null,
+  };
+
+  const cloudState = {
+    syncing: false,
+    autoInFlight: false,
+    autoQueued: false,
+    lastError: "",
   };
 
   const els = {};
@@ -172,6 +183,13 @@
       "mergeImportBtn", "replaceImportBtn", "cancelImportBtn", "exportCsvBtn",
       "installBtn", "sampleDataBlock", "clearSampleBtn", "credentialsBlock", "changeCredentialsBtn",
       "printReport", "printDate", "printCount", "printBody", "printEmpty", "printFootDate",
+      "settingsBtn", "headerCloudDot", "libraryViewWrap", "settingsPage", "settingsBackBtn",
+      "cloudSettingsForm", "cloudEndpointUrl", "cloudAuthToken", "toggleCloudTokenBtn",
+      "saveCloudSettingsBtn", "clearCloudSettingsBtn", "cloudSettingsStatus", "cloudConfigBadge",
+      "cloudLastSyncText", "cloudUploadNowBtn", "cloudDownloadNowBtn", "cloudSyncActivity",
+      "cloudRestoreChoice", "cloudRestoreCount", "cloudMergeBtn", "cloudReplaceBtn", "cloudCancelRestoreBtn",
+      "settingsThemeBtn", "settingsThemeLabel", "settingsOpenDataBtn",
+      "dataModalCloudStatus", "dataModalCloudUploadBtn", "dataModalCloudSettingsBtn",
       "toast", "coverLightbox", "closeLightbox", "lightboxImage",
     ].forEach((id) => { els[id] = $(id); });
   }
@@ -198,6 +216,9 @@
     if (els.themeBtn) {
       els.themeBtn.setAttribute("aria-label", state.theme === "dark" ? "تبديل المظهر النهاري" : "تبديل المظهر الداكن");
       els.themeBtn.setAttribute("title", state.theme === "dark" ? "المظهر النهاري" : "المظهر الداكن");
+    }
+    if (els.settingsThemeLabel) {
+      els.settingsThemeLabel.textContent = state.theme === "dark" ? "تفعيل المظهر النهاري" : "تفعيل الوضع الليلي";
     }
     safeSet(THEME_KEY, state.theme);
   }
@@ -622,6 +643,7 @@
       updatedAt: new Date().toISOString(),
     });
 
+    const isNewBook = !existing;
     if (existing) {
       state.books = state.books.map((b) => (b.id === existing.id ? book : b));
       toast("تم حفظ تعديلات الكتاب بنجاح.");
@@ -631,6 +653,10 @@
     }
     closeBookModal();
     render();
+    // رفع تلقائي للسحابة باستخدام الرابط ومفتاح المصادقة المحفوظين في localStorage.
+    if (typeof window.fetch === "function") {
+      syncToCloud({ automatic: true, reason: isNewBook ? "add-book" : "edit-book" }).catch(() => {});
+    }
   }
 
   function closestField(node) {
@@ -654,6 +680,9 @@
     if (state.books.length < before) toast("تم حذف الكتاب من الفهرس.");
     closeDeleteModal();
     render();
+    if (before !== state.books.length && typeof window.fetch === "function") {
+      syncToCloud({ automatic: true, reason: "delete-book" }).catch(() => {});
+    }
   }
 
   function downloadBlob(filename, blob) {
@@ -795,8 +824,466 @@
     render();
   }
 
+  // ---------- المزامنة السحابية وصفحة الإعدادات ----------
+  function normalizeCloudEndpoint(value) {
+    let url = String(value || "").trim();
+    if (!url) return "";
+    if (!/^https?:\/\//i.test(url)) {
+      const localHost = /^(localhost|127\.|0\.0\.0\.0|\[::1\]|10\.|192\.168\.)/i.test(url);
+      url = (localHost ? "http://" : "https://") + url;
+    }
+    return url;
+  }
+
+  function loadCloudSettings() {
+    let raw = null;
+    const stored = safeGet(CLOUD_SETTINGS_KEY);
+    if (stored) {
+      try { raw = JSON.parse(stored); } catch { raw = null; }
+    }
+    if (!raw || typeof raw !== "object") {
+      const alt = safeGet("khizanat.cloud") || safeGet("cloudSettings");
+      if (alt) {
+        try { const parsed = JSON.parse(alt); if (parsed && typeof parsed === "object") raw = parsed; } catch { /* تجاهل */ }
+      }
+    }
+    const src = raw && typeof raw === "object" ? raw : {};
+    const endpoint = String(src.endpoint || src.endpointUrl || src.url || src.cloudUrl || "").trim();
+    const token = String(src.token ?? src.authToken ?? src.apiKey ?? src.key ?? "").trim();
+    return { endpoint, token };
+  }
+
+  function saveCloudSettings(settings) {
+    const endpoint = String((settings && settings.endpoint) || "").trim();
+    const token = String((settings && settings.token) || "").trim();
+    return safeSet(CLOUD_SETTINGS_KEY, JSON.stringify({
+      endpoint,
+      token,
+      url: endpoint,
+      endpointUrl: endpoint,
+      authToken: token,
+      updatedAt: new Date().toISOString(),
+    }));
+  }
+
+  function loadCloudMeta() {
+    try { return JSON.parse(safeGet(CLOUD_META_KEY) || "{}") || {}; } catch { return {}; }
+  }
+  function saveCloudMeta(patch) {
+    safeSet(CLOUD_META_KEY, JSON.stringify({ ...loadCloudMeta(), ...patch }));
+  }
+
+  function headerSafe(value) {
+    return String(value || "").replace(/[^\x21-\x7E]/g, "");
+  }
+
+  function cloudHeaders(token, withBody, extras = true) {
+    const headers = { "Accept": "application/json" };
+    if (withBody) headers["Content-Type"] = "application/json";
+    const t = headerSafe(token);
+    if (t) {
+      headers["Authorization"] = /^bearer\s+/i.test(t) ? t : `Bearer ${t}`;
+      headers["apikey"] = t;
+      if (extras) {
+        headers["X-Auth-Token"] = t;
+        headers["X-API-Key"] = t;
+      }
+    }
+    return headers;
+  }
+
+  async function cloudHttpRequest(endpoint, method, token, bodyText) {
+    if (typeof window.fetch !== "function") throw new Error("المتصفح لا يدعم الاتصال بالشبكة.");
+    const withBody = method !== "GET" && method !== "HEAD";
+    const run = (extras) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 25000);
+      return fetch(endpoint, {
+        method,
+        headers: cloudHeaders(token, withBody, extras),
+        body: withBody ? bodyText : undefined,
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timer));
+    };
+    try {
+      return await run(true);
+    } catch (firstErr) {
+      // بعض الخوادم تسمح فقط بترويسة Authorization القياسية في CORS؛ نعيد المحاولة بترويسات أقل.
+      if (token) {
+        try { return await run(false); } catch (secondErr) { throw describeNetworkError(secondErr); }
+      }
+      throw describeNetworkError(firstErr);
+    }
+  }
+
+  function describeNetworkError(err) {
+    if (err && err.name === "AbortError") {
+      return new Error("انتهت مهلة الاتصال بالخادم السحابي (٢٥ ثانية). تحقق من استجابة الخادم.");
+    }
+    return new Error("تعذّر الوصول إلى الخادم السحابي. تأكد من صحة الرابط واتصال الإنترنت وإعدادات CORS على الخادم.");
+  }
+
+  function setCloudStatus(msg, kind) {
+    if (els.cloudSettingsStatus) {
+      els.cloudSettingsStatus.textContent = msg || "";
+      els.cloudSettingsStatus.classList.toggle("is-ok", kind === "ok");
+      els.cloudSettingsStatus.classList.toggle("is-error", kind === "error");
+    }
+    if (els.cloudSyncActivity && msg) els.cloudSyncActivity.textContent = msg;
+  }
+
+  function formatSyncTime(iso) {
+    return formatDate(iso, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  }
+
+  function renderCloudStatus() {
+    const cfg = loadCloudSettings();
+    const meta = loadCloudMeta();
+    const endpoint = normalizeCloudEndpoint(cfg.endpoint);
+    const configured = Boolean(endpoint);
+
+    if (els.cloudConfigBadge) {
+      let stateName = "off";
+      let label = "غير مرتبط بخادم سحابي";
+      if (cloudState.syncing) { stateName = "syncing"; label = "جارٍ المزامنة مع السحابة…"; }
+      else if (cloudState.lastError) { stateName = "error"; label = "آخر محاولة مزامنة لم تنجح"; }
+      else if (configured) { stateName = "ready"; label = "متصل بالسحابة · الرفع التلقائي مفعّل"; }
+      els.cloudConfigBadge.dataset.state = stateName;
+      els.cloudConfigBadge.textContent = label;
+    }
+    if (els.headerCloudDot) els.headerCloudDot.hidden = !configured;
+
+    if (els.cloudLastSyncText) {
+      if (meta.lastSyncAt) {
+        els.cloudLastSyncText.textContent = `آخر رفع ناجح للسحابة: ${formatSyncTime(meta.lastSyncAt)}${meta.lastSyncCount != null ? ` (${arNum(meta.lastSyncCount)} كتابًا)` : ""}`;
+      } else if (configured) {
+        els.cloudLastSyncText.textContent = "الإعدادات محفوظة — تتم المزامنة تلقائيًا عند إضافة كتاب جديد.";
+      } else {
+        els.cloudLastSyncText.textContent = "لم تتم مزامنة سحابية من هذا الجهاز بعد.";
+      }
+    }
+    if (els.dataModalCloudStatus) {
+      els.dataModalCloudStatus.textContent = configured
+        ? `المزامنة السحابية مفعّلة على هذا الجهاز. ${meta.lastSyncAt ? "آخر رفع: " + formatSyncTime(meta.lastSyncAt) : "لم تُرفع نسخة بعد."}`
+        : "اربط خادمك السحابي ليُحفظ للمكتبة نسخة بعيدة تُرفع تلقائيًا عند إضافة كل كتاب.";
+    }
+    [els.cloudUploadNowBtn, els.cloudDownloadNowBtn, els.saveCloudSettingsBtn, els.dataModalCloudUploadBtn].forEach((btn) => {
+      if (btn) btn.disabled = cloudState.syncing;
+    });
+  }
+
+  function syncCloudInputsFromStorage() {
+    const cfg = loadCloudSettings();
+    if (els.cloudEndpointUrl) els.cloudEndpointUrl.value = cfg.endpoint || "";
+    if (els.cloudAuthToken) els.cloudAuthToken.value = cfg.token || "";
+    if (els.cloudEndpointUrl) els.cloudEndpointUrl.removeAttribute("aria-invalid");
+    setFieldError("cloudEndpointUrl", "");
+  }
+
+  function openSettingsPage() {
+    if (els.bookModal && !els.bookModal.hidden) closeBookModal();
+    if (els.dataModal && !els.dataModal.hidden) closeDataModal();
+    if (els.deleteModal && !els.deleteModal.hidden) closeDeleteModal();
+    state.settingsOpen = true;
+    if (els.settingsPage) els.settingsPage.hidden = false;
+    if (els.libraryViewWrap) els.libraryViewWrap.hidden = true;
+    if (els.settingsBtn) {
+      els.settingsBtn.setAttribute("aria-pressed", "true");
+      els.settingsBtn.classList.add("is-active");
+    }
+    syncCloudInputsFromStorage();
+    renderCloudStatus();
+    if (!cloudState.syncing) {
+      setCloudStatus("", "");
+      if (els.cloudSyncActivity) els.cloudSyncActivity.textContent = "";
+    }
+    if (els.cloudRestoreChoice) els.cloudRestoreChoice.hidden = true;
+    state.pendingCloudBooks = null;
+    applyTheme(state.theme);
+    window.scrollTo(0, 0);
+  }
+
+  function closeSettingsPage() {
+    state.settingsOpen = false;
+    if (els.settingsPage) els.settingsPage.hidden = true;
+    if (els.libraryViewWrap) els.libraryViewWrap.hidden = false;
+    if (els.settingsBtn) {
+      els.settingsBtn.setAttribute("aria-pressed", "false");
+      els.settingsBtn.classList.remove("is-active");
+    }
+    window.scrollTo(0, 0);
+  }
+
+  function handleCloudSettingsSubmit(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    setFieldError("cloudEndpointUrl", "");
+    if (els.cloudEndpointUrl) els.cloudEndpointUrl.removeAttribute("aria-invalid");
+
+    const rawUrl = els.cloudEndpointUrl ? els.cloudEndpointUrl.value.trim() : "";
+    const token = els.cloudAuthToken ? els.cloudAuthToken.value.trim() : "";
+    if (!rawUrl) {
+      setFieldError("cloudEndpointUrl", "يرجى إدخال رابط الخادم السحابي (Endpoint URL).");
+      if (els.cloudEndpointUrl) { els.cloudEndpointUrl.setAttribute("aria-invalid", "true"); els.cloudEndpointUrl.focus(); }
+      setCloudStatus("رابط الخادم السحابي مطلوب لحفظ إعدادات المزامنة.", "error");
+      return { ok: false, error: "missing-endpoint" };
+    }
+    const endpoint = normalizeCloudEndpoint(rawUrl);
+    let parsedUrl = null;
+    try { parsedUrl = new URL(endpoint); } catch { parsedUrl = null; }
+    if (!parsedUrl || !/^https?:$/.test(parsedUrl.protocol) || !parsedUrl.hostname) {
+      setFieldError("cloudEndpointUrl", "أدخل رابطًا صالحًا يبدأ بـ https:// أو http://.");
+      if (els.cloudEndpointUrl) { els.cloudEndpointUrl.setAttribute("aria-invalid", "true"); els.cloudEndpointUrl.focus(); }
+      setCloudStatus("الرابط المدخل غير صالح؛ يجب أن يكون رابط HTTP أو HTTPS صحيحًا.", "error");
+      return { ok: false, error: "invalid-endpoint" };
+    }
+
+    if (!saveCloudSettings({ endpoint, token })) {
+      setCloudStatus("تعذّر الحفظ في التخزين المحلي لهذا المتصفح.", "error");
+      toast("تعذّر حفظ الإعدادات في localStorage.");
+      return { ok: false, error: "storage-failed" };
+    }
+    if (els.cloudEndpointUrl) els.cloudEndpointUrl.value = endpoint;
+    if (els.cloudAuthToken) els.cloudAuthToken.value = token;
+    cloudState.lastError = "";
+    renderCloudStatus();
+    setCloudStatus("تم حفظ بيانات الاتصال بالسحابة محليًا. سيُرفع كل كتاب جديد تلقائيًا إلى الخادم.", "ok");
+    toast("تم حفظ إعدادات المزامنة السحابية.");
+    return { ok: true, endpoint, token };
+  }
+
+  function clearCloudSettings() {
+    try { localStorage.removeItem(CLOUD_SETTINGS_KEY); } catch { /* تجاهل */ }
+    cloudState.lastError = "";
+    syncCloudInputsFromStorage();
+    renderCloudStatus();
+    if (els.cloudRestoreChoice) els.cloudRestoreChoice.hidden = true;
+    setCloudStatus("تم مسح بيانات الاتصال السحابي من هذا المتصفح. لن يتم الرفع التلقائي حتى تُدخل الرابط من جديد.", "ok");
+    toast("تم مسح بيانات الاتصال السحابي.");
+    return { ok: true };
+  }
+
+  // دالة المزامنة/الرفع السحابي: تقرأ الرابط ومفتاح المصادقة المحفوظين محليًا في كل استدعاء.
+  async function syncToCloud(options = {}) {
+    const opts = options && typeof options === "object" ? options : {};
+    const automatic = Boolean(opts.automatic);
+    try {
+      const cfg = loadCloudSettings();
+      const endpoint = normalizeCloudEndpoint(cfg.endpoint);
+      if (!endpoint) {
+        if (!automatic) {
+          if (!state.settingsOpen) openSettingsPage();
+          setCloudStatus("أدخل رابط الخادم السحابي واحفظه أولًا حتى تتمكن من الرفع.", "error");
+          toast("أضف رابط الخادم السحابي في صفحة الإعدادات أولًا.");
+          if (els.cloudEndpointUrl) els.cloudEndpointUrl.focus();
+        }
+        return { ok: false, skipped: true, reason: "no-endpoint" };
+      }
+
+      if (automatic && cloudState.autoInFlight) {
+        cloudState.autoQueued = true;
+        return { ok: true, queued: true };
+      }
+      if (automatic) cloudState.autoInFlight = true;
+      cloudState.syncing = true;
+      cloudState.lastError = "";
+      renderCloudStatus();
+      setCloudStatus("جارٍ رفع نسخة من مكتبتك إلى الخادم السحابي…", "");
+
+      const nowIso = new Date().toISOString();
+      const payload = {
+        schema: "khizanat-library-backup",
+        version: 2,
+        exportedAt: nowIso,
+        syncedAt: nowIso,
+        count: state.books.length,
+        books: state.books,
+      };
+      const bodyText = JSON.stringify(payload);
+
+      try {
+        let res = await cloudHttpRequest(endpoint, "POST", cfg.token, bodyText);
+        if (res.status === 405 || res.status === 501) {
+          res = await cloudHttpRequest(endpoint, "PUT", cfg.token, bodyText);
+        }
+
+        if (!res.ok) {
+          const snippet = (await res.text().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 140);
+          const hint = res.status === 401 || res.status === 403
+            ? " (تحقق من صحة مفتاح المصادقة)"
+            : (res.status === 404 ? " (تحقق من رابط الخادم)" : "");
+          const msg = `فشل الرفع إلى السحابة — رمز الحالة ${arNum(res.status)}${hint}${snippet ? ": " + snippet : ""}`;
+          cloudState.lastError = msg;
+          saveCloudMeta({ lastErrorAt: nowIso, lastError: msg });
+          setCloudStatus(msg, "error");
+          toast(automatic ? "حُفظت مكتبتك على الجهاز، لكن تعذّر الرفع إلى السحابة." : "تعذّر رفع النسخة إلى السحابة.");
+          return { ok: false, status: res.status, error: msg };
+        }
+
+        let responseData = null;
+        try {
+          const txt = await res.text();
+          if (txt && txt.trim()) responseData = JSON.parse(txt);
+        } catch { responseData = null; }
+
+        const doneAt = new Date().toISOString();
+        cloudState.lastError = "";
+        saveCloudMeta({
+          lastSyncAt: doneAt,
+          lastSyncCount: state.books.length,
+          lastSyncDirection: "upload",
+          lastSyncReason: opts.reason || (automatic ? "auto" : "manual"),
+          lastError: "",
+        });
+        setCloudStatus(`تم رفع المكتبة إلى السحابة بنجاح (${arNum(state.books.length)} كتابًا).`, "ok");
+        if (!automatic) toast("تم رفع نسخة مكتبتك إلى السحابة بنجاح.");
+        return { ok: true, status: res.status, count: state.books.length, syncedAt: doneAt, data: responseData };
+      } catch (netErr) {
+        const msg = netErr && netErr.message ? netErr.message : "حدث خطأ غير متوقع أثناء الاتصال بالسحابة.";
+        cloudState.lastError = msg;
+        saveCloudMeta({ lastErrorAt: new Date().toISOString(), lastError: msg });
+        setCloudStatus(msg, "error");
+        toast(automatic ? "حُفظت مكتبتك على الجهاز، لكن تعذّر الوصول للسحابة." : "تعذّر الاتصال بالخادم السحابي.");
+        return { ok: false, error: msg };
+      }
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      setCloudStatus(msg, "error");
+      return { ok: false, error: msg };
+    } finally {
+      if (automatic) {
+        cloudState.autoInFlight = false;
+        if (cloudState.autoQueued) {
+          cloudState.autoQueued = false;
+          setTimeout(() => { syncToCloud({ automatic: true, reason: "queued" }).catch(() => {}); }, 60);
+        }
+      }
+      cloudState.syncing = false;
+      renderCloudStatus();
+    }
+  }
+
+  function extractBooksArray(data, depth = 0) {
+    if (data == null || depth > 5) return null;
+    if (Array.isArray(data)) return data;
+    if (typeof data === "string") {
+      try { return extractBooksArray(JSON.parse(data), depth + 1); } catch { return null; }
+    }
+    if (typeof data === "object") {
+      for (const key of ["books", "data", "items", "library", "result", "record", "value"]) {
+        if (Object.prototype.hasOwnProperty.call(data, key) && data[key] != null) {
+          const found = extractBooksArray(data[key], depth + 1);
+          if (found) return found;
+        }
+      }
+    }
+    return null;
+  }
+
+  async function fetchCloudBooks(options = {}) {
+    const opts = options && typeof options === "object" ? options : {};
+    const manual = opts.manual !== false;
+    try {
+      const cfg = loadCloudSettings();
+      const endpoint = normalizeCloudEndpoint(cfg.endpoint);
+      if (!endpoint) {
+        if (manual) {
+          setCloudStatus("أدخل رابط الخادم السحابي واحفظه أولًا لاستعادة مكتبتك.", "error");
+          toast("أضف رابط الخادم السحابي في صفحة الإعدادات أولًا.");
+          if (els.cloudEndpointUrl) els.cloudEndpointUrl.focus();
+        }
+        return { ok: false, skipped: true, reason: "no-endpoint" };
+      }
+      cloudState.syncing = true;
+      renderCloudStatus();
+      setCloudStatus("جارٍ تنزيل نسخة مكتبتك من الخادم السحابي…", "");
+
+      const res = await cloudHttpRequest(endpoint, "GET", cfg.token);
+      if (!res.ok) {
+        const msg = res.status === 401 || res.status === 403
+          ? "رفض الخادم طلب الاستعادة — تأكد من صحة مفتاح المصادقة."
+          : (res.status === 404
+            ? "لم يعثر الخادم على نسخة محفوظة في هذا الرابط (404)."
+            : `تعذّر تحميل النسخة من السحابة (رمز الحالة ${arNum(res.status)}).`);
+        cloudState.lastError = msg;
+        setCloudStatus(msg, "error");
+        if (manual) toast("تعذّر تحميل المكتبة من السحابة.");
+        return { ok: false, status: res.status, error: msg };
+      }
+
+      const text = await res.text();
+      let parsed = null;
+      try { parsed = text && text.trim() ? JSON.parse(text) : null; }
+      catch { parsed = null; }
+      if (parsed === null && text && text.trim()) {
+        cloudState.lastError = "الرد القادم من الخادم ليس ملف JSON صالحًا.";
+        setCloudStatus(cloudState.lastError, "error");
+        return { ok: false, error: cloudState.lastError };
+      }
+      const arr = extractBooksArray(parsed);
+      if (!arr) {
+        const msg = "لم يحتوِ ردّ الخادم على قائمة كتب (books) قابلة للاستعادة.";
+        cloudState.lastError = msg;
+        setCloudStatus(msg, "error");
+        return { ok: false, error: msg };
+      }
+      const books = arr.map(normalizeBook).filter((b) => b.title);
+      cloudState.lastError = "";
+      return { ok: true, books, count: books.length, raw: parsed };
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      cloudState.lastError = msg;
+      setCloudStatus(msg, "error");
+      if (manual) toast("تعذّر الاتصال بالسحابة لاستعادة المكتبة.");
+      return { ok: false, error: msg };
+    } finally {
+      cloudState.syncing = false;
+      renderCloudStatus();
+    }
+  }
+
+  function applyCloudRestore(mode) {
+    const books = state.pendingCloudBooks;
+    if (!Array.isArray(books)) {
+      setCloudStatus("لا توجد نسخة سحابية محمّلة للاستعادة. اضغط «استعادة المكتبة من السحابة» أولًا.", "error");
+      return { ok: false, error: "no-pending-restore" };
+    }
+    let result;
+    if (mode === "replace") {
+      state.books = books.map((b) => normalizeBook({ ...b, sample: false }));
+      result = { ok: true, mode: "replace", count: state.books.length };
+      toast("تمت استعادة المكتبة من السحابة بالكامل.");
+    } else {
+      const r = mergeBooks(books);
+      result = { ok: true, mode: "merge", added: r.added, updated: r.updated, count: state.books.length };
+      toast(`تم دمج النسخة السحابية: أُضيف ${arNum(r.added)} وخُدّث ${arNum(r.updated)}.`);
+    }
+    state.pendingCloudBooks = null;
+    if (els.cloudRestoreChoice) els.cloudRestoreChoice.hidden = true;
+    saveCloudMeta({ lastDownloadAt: new Date().toISOString(), lastRestoreMode: mode });
+    render();
+    setCloudStatus("تمت استعادة مكتبتك من السحابة وحفظها محليًا على هذا الجهاز.", "ok");
+    renderCloudStatus();
+    return result;
+  }
+
+  async function restoreFromCloud(options = {}) {
+    const opts = options && typeof options === "object" ? options : {};
+    const fetched = await fetchCloudBooks({ manual: opts.manual !== false });
+    if (!fetched.ok) return fetched;
+    if (opts.mode === "replace" || opts.mode === "merge") {
+      state.pendingCloudBooks = fetched.books;
+      return applyCloudRestore(opts.mode);
+    }
+    state.pendingCloudBooks = fetched.books;
+    if (els.cloudRestoreCount) els.cloudRestoreCount.textContent = arNum(fetched.count);
+    if (els.cloudRestoreChoice) els.cloudRestoreChoice.hidden = false;
+    setCloudStatus("وصلت النسخة من السحابة. اختر «دمج مع مكتبتي» أو «استبدال» لإتمام الاستعادة بأمان.", "ok");
+    return { ok: true, count: fetched.count, awaitingChoice: true };
+  }
+
   function openDataModal() {
     if (els.importChoice) els.importChoice.hidden = true;
+    renderCloudStatus();
     openModal(els.dataModal);
   }
   function closeDataModal() {
@@ -841,11 +1328,12 @@
   function bindEvents() {
     if (els.themeBtn) els.themeBtn.addEventListener("click", toggleTheme);
     if (els.dataBtn) els.dataBtn.addEventListener("click", openDataModal);
-    if (els.addBookBtn) els.addBookBtn.addEventListener("click", () => openBookModal(null));
+    if (els.addBookBtn) els.addBookBtn.addEventListener("click", () => { if (state.settingsOpen) closeSettingsPage(); openBookModal(null); });
     if (els.printMissingBtn) els.printMissingBtn.addEventListener("click", printMissing);
     if (els.printMissingBannerBtn) els.printMissingBannerBtn.addEventListener("click", printMissing);
     if (els.missingNavBtn) {
       els.missingNavBtn.addEventListener("click", () => {
+        if (state.settingsOpen) closeSettingsPage();
         const next = !state.filters.missingOnly;
         resetFilters();
         if (next) {
@@ -975,6 +1463,56 @@
       if (els.installBtn) els.installBtn.hidden = false;
     });
 
+    // صفحة الإعدادات والمزامنة السحابية
+    if (els.settingsBtn) {
+      els.settingsBtn.addEventListener("click", () => {
+        if (state.settingsOpen) closeSettingsPage(); else openSettingsPage();
+      });
+    }
+    if (els.settingsBackBtn) els.settingsBackBtn.addEventListener("click", closeSettingsPage);
+    if (els.cloudSettingsForm) els.cloudSettingsForm.addEventListener("submit", handleCloudSettingsSubmit);
+    if (els.clearCloudSettingsBtn) els.clearCloudSettingsBtn.addEventListener("click", clearCloudSettings);
+    if (els.toggleCloudTokenBtn && els.cloudAuthToken) {
+      els.toggleCloudTokenBtn.addEventListener("click", () => {
+        const showing = els.cloudAuthToken.type === "text";
+        els.cloudAuthToken.type = showing ? "password" : "text";
+        els.toggleCloudTokenBtn.setAttribute("aria-pressed", String(!showing));
+        els.toggleCloudTokenBtn.setAttribute("aria-label", showing ? "إظهار مفتاح المصادقة" : "إخفاء مفتاح المصادقة");
+      });
+    }
+    if (els.cloudUploadNowBtn) {
+      els.cloudUploadNowBtn.addEventListener("click", () => {
+        // إن عدّل المستخدم الحقول ولم يضغط «حفظ الإعدادات» بعد، نحفظ القيم الصالحة قبل الرفع اليدوي لتجنّب لبس.
+        syncToCloud({ manual: true, reason: "manual-upload" }).catch(() => {});
+      });
+    }
+    if (els.cloudDownloadNowBtn) {
+      els.cloudDownloadNowBtn.addEventListener("click", () => {
+        restoreFromCloud({ manual: true }).catch(() => {});
+      });
+    }
+    if (els.cloudMergeBtn) els.cloudMergeBtn.addEventListener("click", () => applyCloudRestore("merge"));
+    if (els.cloudReplaceBtn) els.cloudReplaceBtn.addEventListener("click", () => applyCloudRestore("replace"));
+    if (els.cloudCancelRestoreBtn) {
+      els.cloudCancelRestoreBtn.addEventListener("click", () => {
+        state.pendingCloudBooks = null;
+        if (els.cloudRestoreChoice) els.cloudRestoreChoice.hidden = true;
+        setCloudStatus("أُلغيت الاستعادة من السحابة؛ لم تتغير مكتبتك الحالية.", "");
+      });
+    }
+    if (els.settingsThemeBtn) els.settingsThemeBtn.addEventListener("click", toggleTheme);
+    if (els.settingsOpenDataBtn) {
+      els.settingsOpenDataBtn.addEventListener("click", () => { closeSettingsPage(); openDataModal(); });
+    }
+    if (els.dataModalCloudSettingsBtn) {
+      els.dataModalCloudSettingsBtn.addEventListener("click", () => { closeDataModal(); openSettingsPage(); });
+    }
+    if (els.dataModalCloudUploadBtn) {
+      els.dataModalCloudUploadBtn.addEventListener("click", () => {
+        syncToCloud({ manual: true, reason: "data-modal-upload" }).catch(() => {});
+      });
+    }
+
     if (els.closeLightbox) els.closeLightbox.addEventListener("click", closeLightbox);
     if (els.coverLightbox) {
       els.coverLightbox.addEventListener("click", (e) => { if (e.target === els.coverLightbox) closeLightbox(); });
@@ -983,7 +1521,10 @@
       if (e.key !== "Escape") return;
       if (els.coverLightbox && els.coverLightbox.style.display === "flex") { closeLightbox(); return; }
       const open = $$(".modal:not([hidden])").pop();
-      if (!open) return;
+      if (!open) {
+        if (state.settingsOpen) closeSettingsPage();
+        return;
+      }
       if (open === els.bookModal) closeBookModal();
       else if (open === els.deleteModal) closeDeleteModal();
       else if (open === els.dataModal) closeDataModal();
@@ -1009,9 +1550,12 @@
     updateConditionalFields();
     bindEvents();
     render();
+    applyTheme(state.theme);
+    renderCloudStatus();
 
     const params = new URLSearchParams(window.location.search);
-    if (params.get("add") === "1") openBookModal(null);
+    if (params.get("settings") === "1") openSettingsPage();
+    else if (params.get("add") === "1") openBookModal(null);
     else if (params.get("missing") === "1") {
       state.filters.missingOnly = true;
       render();
@@ -1022,5 +1566,10 @@
   else init();
 
   // وصول اختباري محدود للتحقق من حالة التطبيق
-  window.__khizanat = { state, getFiltered, computeStats, render, exportJson, exportCsv };
+  window.__khizanat = {
+    state, getFiltered, computeStats, render, exportJson, exportCsv,
+    syncToCloud, restoreFromCloud, fetchCloudBooks, applyCloudRestore,
+    openSettingsPage, closeSettingsPage, loadCloudSettings, saveCloudSettings,
+    CLOUD_SETTINGS_KEY,
+  };
 })();

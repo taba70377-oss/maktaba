@@ -1,5 +1,5 @@
 /* عامل خدمة خزانة الكتب: يحفظ هيكل التطبيق ليعمل بلا إنترنت. */
-const CACHE_NAME = "khizanat-cache-v2";
+const CACHE_NAME = "khizanat-cache-v3";
 
 const PRECACHE = [
   "./",
