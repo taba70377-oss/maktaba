@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="خزانة الكتب">
+  <defs>
+    <linearGradient id="bgm" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1A4C39"/>
+      <stop offset=".55" stop-color="#113829"/>
+      <stop offset="1" stop-color="#091F16"/>
+    </linearGradient>
+    <radialGradient id="glowm" cx=".24" cy=".12" r=".95">
+      <stop offset="0" stop-color="#D4AF37" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#D4AF37" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldm" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F4DF94"/>
+      <stop offset=".52" stop-color="#D4AF37"/>
+      <stop offset="1" stop-color="#B08A22"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bgm)"/>
+  <rect width="512" height="512" fill="url(#glowm)"/>
+  <g transform="translate(51.2 51.2) scale(0.8)">
+    <rect x="25" y="25" width="462" height="462" rx="80" fill="none" stroke="url(#goldm)" stroke-opacity=".45" stroke-width="5"/>
+    <g fill="none" stroke="url(#goldm)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M256 198c-31-27-71-39-116-35v192c45-4 85 8 116 35"/>
+      <path d="M256 198c31-27 71-39 116-35v192c-45-4-85 8-116 35"/>
+      <path d="M256 198v192"/>
+      <path d="M176 222c20-1 39 3 55 12M176 261c20-1 39 3 55 12M176 300c14-1 27 1 39 6" opacity=".72" stroke-width="9"/>
+      <path d="M336 222c-20-1-39 3-55 12M336 261c-20-1-39 3-55 12M336 300c-14-1-27 1-39 6" opacity=".72" stroke-width="9"/>
+    </g>
+    <path d="m256 82 11.5 32 34 1.2-27 20.6 9.3 32.7-27.8-19.2-27.8 19.2 9.3-32.7-27-20.6 34-1.2z" fill="url(#goldm)"/>
+  </g>
+</svg>
