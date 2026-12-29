@@ -30,72 +30,8 @@
   </script>
   <script src="app.js" defer></script>
 </head>
-<body class="is-locked">
+<body>
   <!-- شاشة الإعداد الأولي والقفل الرئيسية: تُعرض قبل فتح التطبيق وبعد كل قفل -->
-  <div class="lock-screen" id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
-    <div class="lock-backdrop" aria-hidden="true"></div>
-    <div class="lock-card">
-      <div class="lock-brand-mark" aria-hidden="true">
-        <span class="brand-seal">
-          <svg viewBox="0 0 48 48" focusable="false"><path d="M10 11.5c0-1.1.9-2 2-2h24v27H14a4 4 0 0 0-4 4v-29Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 39a4 4 0 0 1 4-4h22" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 15.5h12M16 20h9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="m34.5 30.5.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" fill="currentColor"/></svg>
-        </span>
-      </div>
-      <p class="lock-eyebrow" id="lockEyebrow">خصوصية تامة · بياناتك على جهازك</p>
-      <h2 class="lock-title" id="lockTitle">خزانة الكتب مقفلة</h2>
-      <p class="lock-sub" id="lockSub">أدخل اسم المستخدم وكلمة المرور الرئيسية لفتح فهرس كتبك.</p>
-
-      <!-- الإعداد الأولي أو تعيين / تغيير بيانات الدخول -->
-      <section class="lock-section" id="setupSection" aria-label="الإعداد الأولي لاسم المالك وكلمة المرور الرئيسية" hidden>
-        <div class="lock-view" id="setupView">
-          <p class="lock-section-note">لا تُحفظ كلمة المرور نفسها، بل بصمة مشفّرة واحدة فقط باستخدام SHA-256. احتفظ باسم المستخدم وكلمة المرور في مكان آمن، فلا يمكن استعادة البيانات دونها.</p>
-          <label class="lock-field" for="setupUsername">
-            <span class="lock-label">اسم المستخدم</span>
-            <input class="lock-input" id="setupUsername" name="setupUsername" type="text" autocomplete="username" placeholder="اختر اسمًا للمالك" spellcheck="false" />
-          </label>
-          <label class="lock-field" for="setupPassword">
-            <span class="lock-label">كلمة المرور الرئيسية</span>
-            <input class="lock-input" id="setupPassword" name="setupPassword" type="password" autocomplete="new-password" placeholder="اكتب كلمة مرور لا تقل عن ٤ أحرف" />
-          </label>
-          <label class="lock-field" for="setupConfirmPassword">
-            <span class="lock-label">تأكيد كلمة المرور الرئيسية</span>
-            <input class="lock-input" id="setupConfirmPassword" name="setupConfirmPassword" type="password" autocomplete="new-password" placeholder="أعد كتابة كلمة المرور الرئيسية" />
-          </label>
-          <!-- معرّفات النسخ السابقة محفوظة للتوافق دون كسر أي رابط أو نمط -->
-          <input class="lock-input" id="setupPasswordConfirm" name="setupPasswordConfirm" type="password" autocomplete="off" hidden tabindex="-1" aria-hidden="true" />
-          <p class="lock-error" id="setupError" role="alert" aria-live="polite"></p>
-          <button class="btn btn-gold lock-submit" type="button" id="saveSetupBtn">
-            <span class="btn-label">حفظ وتعيين كلمة المرور</span>
-          </button>
-          <button class="lock-reset-btn lock-cancel-btn" type="button" id="cancelSetupBtn">العودة إلى تسجيل الدخول</button>
-          <button class="btn btn-gold lock-submit" type="button" id="setupBtn" hidden tabindex="-1" aria-hidden="true">
-            <span class="btn-label">حفظ بيانات المالك وكلمة المرور</span>
-          </button>
-        </div>
-      </section>
-
-      <!-- فتح التطبيق باسم المستخدم وكلمة المرور -->
-      <section class="lock-section" id="unlockSection" aria-label="فتح التطبيق" hidden>
-        <div class="lock-view" id="unlockView">
-          <label class="lock-field" for="lockUsername">
-            <span class="lock-label">اسم المستخدم</span>
-            <input class="lock-input" id="lockUsername" name="lockUsername" type="text" autocomplete="username" placeholder="أدخل اسم المستخدم" spellcheck="false" />
-          </label>
-          <label class="lock-field" for="lockPassword">
-            <span class="lock-label">كلمة المرور الرئيسية</span>
-            <input class="lock-input" id="lockPassword" name="lockPassword" type="password" autocomplete="current-password" placeholder="أدخل كلمة المرور للفتح" />
-          </label>
-          <p class="lock-error" id="lockError" role="alert" aria-live="polite"></p>
-          <button class="btn btn-gold lock-submit" type="button" id="unlockBtn">
-            <span class="btn-label">فتح الخزانة</span>
-          </button>
-          <button class="lock-reset-btn" type="button" id="resetCredentialsBtn">إعادة تعيين اسم المستخدم وكلمة المرور</button>
-        </div>
-      </section>
-
-      <p class="lock-note">تبقى بياناتك محفوظة محليًا ولا تُرسل إلى أي جهة.</p>
-    </div>
-  </div>
-
   <a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
   <noscript>
     <p style="max-width:760px;margin:18px auto;padding:14px 18px;border:1px solid #E6B84C;border-radius:10px;background:#FDF5E1;color:#3C4A42;font-family:Tahoma,sans-serif;text-align:center">
@@ -165,11 +101,6 @@
           <span class="btn-label">قائمة النواقص</span>
         </button>
         
-        <span class="header-username" id="headerUsernameDisplay" hidden></span>
-        <button class="btn btn-ghost btn-lock" id="lockAppBtn" type="button" title="قفل التطبيق وإخفاء البيانات" aria-label="قفل التطبيق">
-          <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
-          <span class="btn-label">قفل التطبيق</span>
-        </button>
         <button class="btn btn-gold btn-add" id="addBookBtn" type="button">
           <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
           <span class="btn-label">إضافة كتاب</span>
