@@ -1469,6 +1469,13 @@
         if (state.settingsOpen) closeSettingsPage(); else openSettingsPage();
       });
     }
+    // Fallback: ensure the requested selector opens the settings/cloud-sync modal.
+    document.querySelectorAll('.btn-ghost.settings, .settings-nav-btn').forEach((btn) => {
+      if (btn === els.settingsBtn) return;
+      btn.addEventListener('click', () => {
+        if (state.settingsOpen) closeSettingsPage(); else openSettingsPage();
+      });
+    });
     if (els.settingsBackBtn) els.settingsBackBtn.addEventListener("click", closeSettingsPage);
     if (els.cloudSettingsForm) els.cloudSettingsForm.addEventListener("submit", handleCloudSettingsSubmit);
     if (els.clearCloudSettingsBtn) els.clearCloudSettingsBtn.addEventListener("click", clearCloudSettings);
