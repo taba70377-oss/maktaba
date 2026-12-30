@@ -192,6 +192,8 @@
       "dataModalCloudStatus", "dataModalCloudUploadBtn", "dataModalCloudSettingsBtn",
       "toast", "coverLightbox", "closeLightbox", "lightboxImage",
     ].forEach((id) => { els[id] = $(id); });
+    // The header button uses #nav-btn-settings; keep legacy #settingsBtn as a fallback.
+    els.settingsBtn = els.settingsBtn || document.getElementById("nav-btn-settings") || document.querySelector(".settings-nav-btn");
   }
 
   let toastTimer = null;
@@ -1464,17 +1466,17 @@
     });
 
     // صفحة الإعدادات والمزامنة السحابية
-    if (els.settingsBtn) {
-      els.settingsBtn.addEventListener("click", () => {
-        if (state.settingsOpen) closeSettingsPage(); else openSettingsPage();
-      });
-    }
-    // Fallback: ensure the requested selector opens the settings/cloud-sync modal.
+    const toggleSettings = () => {
+      if (state.settingsOpen) closeSettingsPage(); else openSettingsPage();
+    };
+    const settingsBtnEl = document.getElementById('nav-btn-settings')
+      || els.settingsBtn
+      || document.querySelector('.settings-nav-btn.settings, .btn-ghost.settings, button.settings');
+    if (settingsBtnEl) settingsBtnEl.addEventListener("click", toggleSettings);
+    // Fallback for any legacy settings button with a different id.
     document.querySelectorAll('.btn-ghost.settings, .settings-nav-btn').forEach((btn) => {
-      if (btn === els.settingsBtn) return;
-      btn.addEventListener('click', () => {
-        if (state.settingsOpen) closeSettingsPage(); else openSettingsPage();
-      });
+      if (btn === settingsBtnEl) return;
+      btn.addEventListener('click', toggleSettings);
     });
     if (els.settingsBackBtn) els.settingsBackBtn.addEventListener("click", closeSettingsPage);
     if (els.cloudSettingsForm) els.cloudSettingsForm.addEventListener("submit", handleCloudSettingsSubmit);
@@ -1580,3 +1582,4 @@
     CLOUD_SETTINGS_KEY,
   };
 })();
+

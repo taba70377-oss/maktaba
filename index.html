@@ -92,7 +92,7 @@
           <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
           <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
         </button>
-        <button class="btn btn-ghost settings settings-nav-btn" id="settingsBtn" type="button" aria-label="الإعدادات والمزامنة السحابية" title="الإعدادات والمزامنة السحابية" aria-pressed="false">
+        <button class="btn btn-ghost settings-nav-btn settings" id="nav-btn-settings" data-legacy-id="settingsBtn" type="button" aria-label="الإعدادات والمزامنة السحابية" title="الإعدادات والمزامنة السحابية" aria-pressed="false">
           <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
           <span class="btn-label">الإعدادات</span>
           <span class="cloud-dot" id="headerCloudDot" aria-hidden="true" hidden></span>
@@ -299,7 +299,7 @@
     </div>
 
     <!-- صفحة الإعدادات والمزامنة السحابية -->
-    <section id="settingsPage" class="settings-page" aria-labelledby="settingsTitle" hidden>
+    <section id="settingsPage" class="settings-page settings-modal" data-settings-modal aria-labelledby="settingsTitle" hidden>
       <div class="settings-topbar">
         <button class="btn btn-outline settings-back-btn" id="settingsBackBtn" type="button">
           <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
@@ -724,3 +724,5 @@
   </script>
 </body>
 </html>
+
+
